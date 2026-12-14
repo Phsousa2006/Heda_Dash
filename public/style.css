@@ -505,13 +505,18 @@ main .faixa-teste { margin-bottom: 22px; }
 
 /* mapa do Brasil */
 .hero-centro { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; }
-.mapa-br { position: relative; width: min(100%, 780px); aspect-ratio: 408 / 419; }
+.mapa-br { position: relative; width: 100%; height: clamp(320px, calc(100vh - 330px), 720px); }
 .mapa-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; touch-action: pan-y; user-select: none; }
+/* com zoom, o mapa usa toda a área do meio e some suavemente nas bordas (sem quadro) */
+.mapa-br.com-zoom .mapa-svg {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent), linear-gradient(180deg, transparent, #000 9%, #000 91%, transparent);
+  -webkit-mask-composite: source-in; mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent), linear-gradient(180deg, transparent, #000 9%, #000 91%, transparent); mask-composite: intersect;
+}
 .mapa-br.com-zoom .mapa-svg { cursor: grab; touch-action: none; }
 .mapa-br.arrastando .mapa-svg { cursor: grabbing; }
 .mapa-svg .hexes circle { opacity: .38; }
 .mapa-svg .hexes circle.uf-ativa { opacity: .9; }
-.zoom-ctl { position: absolute; top: 8px; right: 8px; display: flex; flex-direction: column; gap: 6px; z-index: 3; }
+.zoom-ctl { position: absolute; top: 0; right: 0; display: flex; flex-direction: column; gap: 6px; z-index: 3; }
 .zoom-ctl button { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 10px; border: 1px solid rgba(167, 139, 250, .3); background: rgba(13, 16, 36, .92); color: var(--texto); cursor: pointer; transition: background var(--rapido), border-color var(--rapido); }
 .zoom-ctl button:hover { background: rgba(79, 70, 229, .35); border-color: rgba(167, 139, 250, .6); }
 .zoom-dica { position: absolute; left: 0; bottom: 0; font-size: 12px; color: var(--texto-3); pointer-events: none; }
@@ -619,6 +624,7 @@ a.card-v:hover { transform: translateY(-3px); color: var(--texto-2); border-colo
 @media (max-width: 700px) {
   .hero { grid-template-columns: 1fr; gap: 22px; }
   .hero-esq { order: -2; }
+  .mapa-br { height: auto; aspect-ratio: 408 / 419; }
   .hero-titulo { font-size: 28px; }
   .hero-numero { font-size: 32px; }
   .cards-valores { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -629,3 +635,32 @@ a.card-v:hover { transform: translateY(-3px); color: var(--texto-2); border-colo
   .regra-entrada input { flex: 1; width: auto; }
 }
 @media (prefers-reduced-motion: reduce) { .marca-cli .onda { display: none !important; } }
+
+/* ---------- configurações: seções uma abaixo da outra, com atalhos no topo */
+.abas-config {
+  position: sticky; top: 0; z-index: 12; display: flex; gap: 6px; flex-wrap: wrap;
+  padding: 10px 0; margin-bottom: 8px; background: var(--fundo); border-bottom: 1px solid var(--borda);
+}
+.abas-config button {
+  display: inline-flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 10px; border: 1px solid transparent;
+  background: none; color: var(--texto-2); font-weight: 500; cursor: pointer; transition: background var(--rapido), color var(--rapido);
+}
+.abas-config button:hover { background: rgba(139, 92, 246, .1); color: var(--texto); }
+.abas-config button.ativo { background: rgba(139, 92, 246, .18); color: #fff; border-color: rgba(167, 139, 250, .35); }
+.secao-config { padding: 28px 0; border-bottom: 1px solid var(--borda); scroll-margin-top: 70px; }
+.secao-config:last-child { border-bottom: 0; }
+.secao-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+.secao-cab h2 { font-size: 19px; }
+.secao-cab p { margin: 4px 0 0; }
+.secao-cab .acoes { margin: 0; }
+.secao-config .form-regras { max-width: 760px; }
+.secao-config .ficha { max-width: 760px; }
+.form-regras.lendo .so-editando { display: none; }
+.form-regras.lendo .regra-entrada input { background: transparent; border-color: transparent; color: #fff; font-weight: 600; opacity: 1; -webkit-text-fill-color: #fff; cursor: default; }
+.form-regras.lendo input::-webkit-inner-spin-button, .form-regras.lendo input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.form-regras.lendo input { -moz-appearance: textfield; }
+.form-regras .so-editando .acoes { flex-wrap: wrap; }
+
+/* nomes do menu lateral sempre por cima do conteúdo */
+.lateral { z-index: 60; }
+[hidden] { display: none !important; }

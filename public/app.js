@@ -53,6 +53,7 @@ const ICONES = {
   chave: '<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/>',
   filtro: '<line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/>',
   seta: '<path d="m9 18 6-6-6-6"/>',
+  editar: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
   fechar: '<path d="M18 6 6 18M6 6l12 12"/>',
   local: '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',
   vazio: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
@@ -331,14 +332,15 @@ function desenharMapa(m, clientes) {
   for (const lista of Object.values(porLugar)) {
     lista.forEach((i, j) => {
       let [x, y] = xy(clientes[i].lat, clientes[i].lng);
-      if (lista.length > 1) { const a = (2 * Math.PI * j) / lista.length - Math.PI / 2, d = 1.4 + lista.length * 0.15; x += Math.cos(a) * d; y += Math.sin(a) * d; }
-      pos[i] = [x, y];
+      // vários na mesma cidade: cada um ganha uma direção e se afasta do centro conforme o zoom
+      const a = lista.length > 1 ? (2 * Math.PI * j) / lista.length - Math.PI / 2 : null;
+      pos[i] = [x, y, a, lista.length];
     });
   }
   const marcas = clientes.map((c, i) => {
-    const [x, y] = pos[i];
+    const [x, y, a, n] = pos[i];
     return `<a class="marca-cli ${tomCliente(c)}" href="#/clientes/${c.id}" data-i="${i}" aria-label="${esc(c.nome)}, ${esc(c.cidade || "")} ${esc(c.uf)}">
-      <g transform="translate(${x.toFixed(2)} ${y.toFixed(2)})"><g class="escala"><circle class="onda" r="5"/><circle class="aura" r="9"/><circle class="nucleo" r="3.6"/></g></g></a>`;
+      <g class="pos" data-x="${x.toFixed(2)}" data-y="${y.toFixed(2)}"${a === null ? "" : ` data-a="${a.toFixed(4)}" data-n="${n}"`} transform="translate(${x.toFixed(2)} ${y.toFixed(2)})"><g class="escala"><circle class="onda" r="5"/><circle class="aura" r="9"/><circle class="nucleo" r="3.6"/></g></g></a>`;
   }).join("");
   return `<svg class="mapa-svg" viewBox="-12 -12 ${(W + 24).toFixed(1)} ${(H + 24).toFixed(1)}" role="img" aria-label="Mapa do Brasil com ${clientes.length} clientes marcados. Use a roda do mouse para dar zoom e arraste para mover.">
     <defs>
@@ -353,11 +355,24 @@ function ligarMapa(raiz, clientes) {
   if (!caixa || !dica) return;
   const svg = caixa.querySelector("svg"); if (!svg) return;
   const camada = svg.querySelector(".camada"), escalas = [...svg.querySelectorAll(".marca-cli .escala")];
+  const grupos = [...svg.querySelectorAll(".marca-cli .pos[data-a]")];
+  // grade com os pontos do mapa, para saber se o mouse está mesmo em cima do Brasil
+  const CEL = 5, celulas = new Set();
+  svg.querySelectorAll(".hexes circle").forEach((c) => celulas.add(Math.round(c.cx.baseVal.value / CEL) + "," + Math.round(c.cy.baseVal.value / CEL)));
+  svg.querySelectorAll(".marca-cli .pos").forEach((g) => celulas.add(Math.round(g.dataset.x / CEL) + "," + Math.round(g.dataset.y / CEL)));
+  const sobreOMapa = (px, py) => {
+    const cx = Math.round((px - tx) / z / CEL), cy = Math.round((py - ty) / z / CEL);
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) if (celulas.has((cx + i) + "," + (cy + j))) return true;
+    return false;
+  };
   const vb = svg.viewBox.baseVal, X0 = vb.x, Y0 = vb.y, W = vb.width, H = vb.height;
   let z = 1, tx = 0, ty = 0, quadro = 0;
   const limitar = () => {
     z = Math.min(10, Math.max(1, z));
-    tx = Math.min(X0 * (1 - z), Math.max((X0 + W) * (1 - z), tx)); ty = Math.min(Y0 * (1 - z), Math.max((Y0 + H) * (1 - z), ty));
+    // deixa uma folga para levar a borda do Brasil até o meio da tela
+    const fx = W * 0.4, fy = H * 0.4;
+    tx = Math.min(X0 * (1 - z) + fx * (z - 1), Math.max((X0 + W) * (1 - z) - fx * (z - 1), tx));
+    ty = Math.min(Y0 * (1 - z) + fy * (z - 1), Math.max((Y0 + H) * (1 - z) - fy * (z - 1), ty));
   };
   const aplicar = () => {
     cancelAnimationFrame(quadro);
@@ -365,33 +380,42 @@ function ligarMapa(raiz, clientes) {
       camada.setAttribute("transform", `translate(${tx.toFixed(2)} ${ty.toFixed(2)}) scale(${z.toFixed(4)})`);
       const k = (1 / Math.pow(z, 0.85)).toFixed(4); // marcadores quase do mesmo tamanho na tela
       for (const e of escalas) e.setAttribute("transform", `scale(${k})`);
+      // afastamento na tela: ~10 px sem zoom e cresce conforme aproxima
+      const pxPorUnidade = (svg.getScreenCTM()?.a || 1) * z;
+      for (const g of grupos) {
+        const n = Number(g.dataset.n), dist = (9 + n * 1.5) * (1 + 1.2 * Math.log2(z)) / pxPorUnidade, a = Number(g.dataset.a);
+        g.setAttribute("transform", `translate(${(Number(g.dataset.x) + Math.cos(a) * dist).toFixed(2)} ${(Number(g.dataset.y) + Math.sin(a) * dist).toFixed(2)})`);
+      }
       caixa.classList.toggle("com-zoom", z > 1.01);
     });
   };
   // ponto do mapa (unidades do viewBox) sob a posição do mouse
-  const ponto = (ev) => { const r = svg.getBoundingClientRect(); return [X0 + ((ev.clientX - r.left) / r.width) * W, Y0 + ((ev.clientY - r.top) / r.height) * H]; };
+  // posição do mouse em unidades do mapa (o desenho fica centralizado dentro da área)
+  const ponto = (ev) => { const m = svg.getScreenCTM(); return [(ev.clientX - m.e) / m.a, (ev.clientY - m.f) / m.d]; };
   const zoomEm = (fator, px, py) => {
     const novo = Math.min(10, Math.max(1, z * fator)), f = novo / z;
     tx = px - (px - tx) * f; ty = py - (py - ty) * f; z = novo; limitar(); aplicar();
   };
   svg.addEventListener("wheel", (ev) => {
-    ev.preventDefault();
     const [px, py] = ponto(ev);
+    if (!sobreOMapa(px, py)) return; // fora do desenho do Brasil a página rola normalmente
+    ev.preventDefault();
     zoomEm(Math.exp(-ev.deltaY * (ev.deltaMode === 1 ? 0.05 : 0.0018)), px, py);
     esconder();
   }, { passive: false });
+  aplicar();
   caixa.querySelector(".zoom-ctl").addEventListener("click", (ev) => {
     const b = ev.target.closest("[data-zoom]"); if (!b) return;
     const f = Number(b.dataset.zoom);
     if (!f) { z = 1; tx = 0; ty = 0; aplicar(); return; }
     zoomEm(f, X0 + W / 2, Y0 + H / 2);
   });
-  svg.addEventListener("dblclick", (ev) => { if (ev.target.closest(".marca-cli")) return; ev.preventDefault(); const [px, py] = ponto(ev); zoomEm(2, px, py); });
+  svg.addEventListener("dblclick", (ev) => { if (ev.target.closest(".marca-cli") || !sobreOMapa(...ponto(ev))) return; ev.preventDefault(); const [px, py] = ponto(ev); zoomEm(2, px, py); });
   // arrastar para mover (mouse e dedo)
   let arrasto = null, moveu = false;
   svg.addEventListener("pointerdown", (ev) => {
     if (z <= 1.01 || ev.button !== 0) return;
-    arrasto = { x: ev.clientX, y: ev.clientY, tx, ty, k: W / svg.getBoundingClientRect().width }; moveu = false;
+    arrasto = { x: ev.clientX, y: ev.clientY, tx, ty, k: 1 / (svg.getScreenCTM()?.a || 1) }; moveu = false;
   });
   svg.addEventListener("pointermove", (ev) => {
     if (!arrasto) return;
@@ -919,23 +943,67 @@ async function telaConfig() {
   const cfg = eu.config;
   const main = moldura("config", `
     <div class="topo entra"><div><span class="sobretitulo">Sistema</span><h1>Configurações</h1></div></div>
-    <div class="grade-2">
-      <section class="cartao entra"><h2><span class="titulo-ico">${ico("clientes")}Usuários</span><button class="btn primario pequeno" id="novo-usuario">${ico("mais")}Novo usuário</button></h2>
-        <table><thead><tr><th>Usuário</th><th>Nome</th><th></th></tr></thead><tbody>
-        ${usuarios.map((u) => `<tr><td>${esc(u.usuario)}</td><td>${esc(u.nome)}</td><td>${u.usuario === eu.usuario ? '<span class="muted pequeno">você</span>' : `<button class="btn pequeno perigo" data-excluir="${u.id}" data-nome="${esc(u.usuario)}">Excluir</button>`}</td></tr>`).join("")}
-        </tbody></table>
-        <div class="acoes" data-mt><button class="btn" id="senha">Trocar minha senha</button></div>
-      </section>
-      <section class="cartao entra"><h2><span class="titulo-ico">${ico("config")}Regras de uso</span></h2>
-        <form id="regras" class="form-regras" novalidate>
-          ${CAMPOS_REGRAS.map(([nome, rotulo, unidade, ajuda]) => `<label class="campo-regra"><span class="regra-rot">${esc(rotulo)}<small>${esc(ajuda)}</small></span>
-            <span class="regra-entrada"><input type="number" name="${nome}" min="1" step="1" inputmode="numeric" required value="${valorRegra(cfg, nome)}"><span class="unidade">${esc(unidade)}</span></span></label>`).join("")}
-          <label class="campo-check inteiro"><input type="checkbox" name="aplicar_vendas"> Aplicar o novo prazo de suporte também às vendas já cadastradas com o prazo atual (${cfg.suporte_dias} dias)</label>
+    <nav class="abas-config entra" aria-label="Seções das configurações">
+      <button type="button" data-ir="sec-usuarios" class="ativo">${ico("clientes")}Usuários</button>
+      <button type="button" data-ir="sec-regras">${ico("config")}Regras de uso</button>
+      <button type="button" data-ir="sec-sistema">${ico("info")}Sobre o sistema</button>
+    </nav>
+    <section class="secao-config entra" id="sec-usuarios">
+      <div class="secao-cab"><h2>Usuários</h2><div class="acoes"><button class="btn" id="senha">Trocar minha senha</button><button class="btn primario" id="novo-usuario">${ico("mais")}Novo usuário</button></div></div>
+      <div class="tabela-rolagem"><table><thead><tr><th>Usuário</th><th>Nome</th><th></th></tr></thead><tbody>
+      ${usuarios.map((u) => `<tr><td>${esc(u.usuario)}</td><td>${esc(u.nome)}</td><td class="num">${u.usuario === eu.usuario ? '<span class="muted pequeno">você</span>' : `<button class="btn pequeno perigo" data-excluir="${u.id}" data-nome="${esc(u.usuario)}">Excluir</button>`}</td></tr>`).join("")}
+      </tbody></table></div>
+    </section>
+    <section class="secao-config entra" id="sec-regras">
+      <div class="secao-cab"><div><h2>Regras de uso</h2><p class="muted pequeno">Definem quando o suporte vence e quando um sistema aparece com problema.</p></div>
+        <div class="acoes"><button type="button" class="btn primario" id="regras-editar">${ico("editar")}Editar</button></div></div>
+      <form id="regras" class="form-regras lendo" novalidate>
+        ${CAMPOS_REGRAS.map(([nome, rotulo, unidade, ajuda]) => `<label class="campo-regra"><span class="regra-rot">${esc(rotulo)}<small>${esc(ajuda)}</small></span>
+          <span class="regra-entrada"><input type="number" name="${nome}" min="1" step="1" inputmode="numeric" required disabled value="${valorRegra(cfg, nome)}"><span class="unidade">${esc(unidade)}</span></span></label>`).join("")}
+        <div class="so-editando">
+          <label class="campo-check inteiro"><input type="checkbox" name="aplicar_vendas" disabled> Aplicar o novo prazo de suporte também às vendas já cadastradas com o prazo atual (${cfg.suporte_dias} dias)</label>
           <div class="erro-form" hidden></div>
-          <div class="acoes"><button type="button" class="btn" id="regras-padrao">Voltar ao padrão</button><button class="btn primario" type="submit">Salvar regras</button></div>
-        </form></section>
-    </div>`);
-  const fr = main.querySelector("#regras"), erroR = fr.querySelector(".erro-form");
+          <div class="acoes"><button type="button" class="btn" id="regras-cancelar">Cancelar</button><button type="button" class="btn" id="regras-padrao">Voltar ao padrão</button><button class="btn primario" type="submit">Salvar regras</button></div>
+        </div>
+      </form>
+    </section>
+    <section class="secao-config entra" id="sec-sistema">
+      <div class="secao-cab"><h2>Sobre o sistema</h2></div>
+      <dl class="ficha">
+        <dt>Modo</dt><dd>${cfg.teste ? "Versão de teste (dados de exemplo)" : "Produção"}</dd>
+        <dt>Contratos</dt><dd>${cfg.armazenamento === "blob" ? "Guardados no Vercel Blob privado" : "Guardados na pasta local do servidor"}</dd>
+        <dt>Versão</dt><dd class="mono">${esc(VERSAO_TELA && !VERSAO_TELA.startsWith("__") ? VERSAO_TELA : "local")}</dd>
+      </dl>
+    </section>`);
+  // atalhos das seções
+  const abas = main.querySelector(".abas-config");
+  abas.addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-ir]"); if (!b) return;
+    main.querySelector("#" + b.dataset.ir).scrollIntoView({ behavior: semMovimento ? "auto" : "smooth", block: "start" });
+  });
+  const secoes = [...main.querySelectorAll(".secao-config")];
+  const marcarAba = () => {
+    const topo = abas.getBoundingClientRect().bottom + 40;
+    let atual = secoes[0];
+    for (const sec of secoes) if (sec.getBoundingClientRect().top <= topo) atual = sec;
+    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) atual = secoes[secoes.length - 1];
+    abas.querySelectorAll("[data-ir]").forEach((b) => b.classList.toggle("ativo", b.dataset.ir === atual.id));
+  };
+  addEventListener("scroll", marcarAba, { passive: true });
+  addEventListener("hashchange", () => removeEventListener("scroll", marcarAba), { once: true });
+  const fr = main.querySelector("#regras"), erroR = fr.querySelector(".erro-form"), btnEditar = main.querySelector("#regras-editar");
+  const modoEdicao = (sim) => {
+    fr.classList.toggle("lendo", !sim);
+    fr.querySelectorAll("input").forEach((i) => { i.disabled = !sim; });
+    btnEditar.hidden = sim; erroR.hidden = true;
+    if (sim) fr.elements.suporte_dias.focus();
+  };
+  btnEditar.addEventListener("click", () => modoEdicao(true));
+  main.querySelector("#regras-cancelar").addEventListener("click", () => {
+    for (const [nome] of CAMPOS_REGRAS) fr.elements[nome].value = valorRegra(eu.config, nome);
+    fr.elements.aplicar_vendas.checked = false;
+    modoEdicao(false);
+  });
   fr.addEventListener("input", () => { erroR.hidden = true; });
   main.querySelector("#regras-padrao").addEventListener("click", async () => {
     const { padrao } = await api("GET", "/api/regras");

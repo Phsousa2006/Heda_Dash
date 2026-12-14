@@ -51,6 +51,10 @@ const ICONES = {
   usuario: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
   info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
   chave: '<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/>',
+  filtro: '<line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/>',
+  seta: '<path d="m9 18 6-6-6-6"/>',
+  fechar: '<path d="M18 6 6 18M6 6l12 12"/>',
+  local: '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',
   vazio: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
 };
 const ico = (n) => `<svg class="icone" viewBox="0 0 24 24" aria-hidden="true">${ICONES[n] || ""}</svg>`;
@@ -335,53 +339,105 @@ function escalaPasso(max) {
 }
 
 // ------------------------------------------------------------ lista de clientes
-async function telaClientes(filtros) {
+const GRUPOS_FILTRO = [
+  ["suporte", "Suporte", [["", "Todos"], ["ativo", "Ativo"], ["vencendo", "Vencendo"], ["vencido", "Vencido"], ["sem_venda", "Sem venda"]]],
+  ["monitor", "Sistema", [["", "Todos"], ["problema", "Com problema"], ["verde", "Funcionando"], ["desligado", "Não monitorado"]]],
+  ["assinatura", "Assinatura", [["", "Todas"], ["ativa", "Com assinatura"], ["sem", "Sem assinatura"]]],
+];
+
+async function telaClientes(params) {
   moldura("clientes", ESQUELETO);
   const clientes = await api("GET", "/api/clientes");
+  const f = { q: params.get("q") || "", suporte: params.get("suporte") || "", monitor: params.get("monitor") || "", assinatura: params.get("assinatura") || "", inativos: !!params.get("inativos") };
   const main = moldura("clientes", `
-    <div class="topo entra"><div><span class="sobretitulo">Carteira</span><h1>Clientes</h1><div class="sub">${clientes.length} ${clientes.length === 1 ? "cliente cadastrado" : "clientes cadastrados"}</div></div>
-      <button class="btn primario" id="novo">${ico("mais")}Novo cliente</button></div>
-    <section class="cartao entra">
-      <div class="filtros">
-        <div class="busca">${ico("busca")}<input type="search" id="busca" placeholder="Buscar por nome, CNPJ/CPF, cidade ou telefone" aria-label="Buscar cliente" value="${esc(filtros.get("q") || "")}"></div>
-        <select id="f-suporte" aria-label="Filtrar por suporte">
-          ${[["", "Todos os suportes"], ["ativo", "Suporte ativo"], ["vencendo", "Vencendo"], ["vencido", "Vencido"], ["sem_venda", "Sem venda"]].map(([v, t]) => `<option value="${v}" ${filtros.get("suporte") === v ? "selected" : ""}>${t}</option>`).join("")}
-        </select>
-        <select id="f-monitor" aria-label="Filtrar por monitoramento">
-          ${[["", "Todo monitoramento"], ["problema", "Com problema"], ["verde", "Funcionando"], ["desligado", "Não monitorado"]].map(([v, t]) => `<option value="${v}" ${filtros.get("monitor") === v ? "selected" : ""}>${t}</option>`).join("")}
-        </select>
-        <select id="f-assin" aria-label="Filtrar por assinatura">
-          ${[["", "Todas as assinaturas"], ["ativa", "Com assinatura ativa"], ["sem", "Sem assinatura ativa"]].map(([v, t]) => `<option value="${v}" ${filtros.get("assinatura") === v ? "selected" : ""}>${t}</option>`).join("")}
-        </select>
-        <label class="campo-check"><input type="checkbox" id="f-inativos" ${filtros.get("inativos") ? "checked" : ""}> Mostrar inativos</label>
-      </div>
-      <div id="lista"></div>
-    </section>`);
-  const lista = main.querySelector("#lista");
-  const desenhar = () => {
-    const termo = main.querySelector("#busca").value.trim().toLowerCase();
-    const sup = main.querySelector("#f-suporte").value, mon = main.querySelector("#f-monitor").value, ass = main.querySelector("#f-assin").value;
-    const inativos = main.querySelector("#f-inativos").checked;
+    <div class="topo entra"><div><span class="sobretitulo">Carteira</span><h1>Clientes</h1><div class="sub" id="contagem"></div></div>
+      <div class="acoes">
+        <div class="filtro-ancora">
+          <button class="btn" id="abrir-filtros" aria-expanded="false" aria-controls="painel-filtros">${ico("filtro")}Filtros<span class="cont-filtros" id="cont-filtros" hidden></span></button>
+          <div class="painel-filtros" id="painel-filtros" role="dialog" aria-label="Filtros" hidden>
+            <label class="campo">Buscar<span class="busca">${ico("busca")}<input type="search" id="busca" placeholder="Nome, CNPJ/CPF, cidade ou telefone" value="${esc(f.q)}"></span></label>
+            ${GRUPOS_FILTRO.map(([g, rot, ops]) => `<div class="grupo-filtro"><span class="rotulo-grupo">${rot}</span><div class="chips" role="group" aria-label="${rot}">
+              ${ops.map(([v, t]) => `<button type="button" class="chip" data-grupo="${g}" data-valor="${v}" aria-pressed="${f[g] === v}">${t}</button>`).join("")}</div></div>`).join("")}
+            <label class="interruptor"><input type="checkbox" id="f-inativos" ${f.inativos ? "checked" : ""}><span class="trilho"></span>Mostrar clientes inativos</label>
+            <div class="rodape-filtros"><button type="button" class="btn pequeno" id="limpar-filtros">Limpar</button><button type="button" class="btn primario pequeno" id="fechar-filtros">Ver clientes</button></div>
+          </div>
+        </div>
+        <button class="btn primario" id="novo">${ico("mais")}Novo cliente</button>
+      </div></div>
+    <div class="filtros-ativos" id="filtros-ativos"></div>
+    <div id="lista"></div>`);
+  const $ = (sel) => main.querySelector(sel);
+  const lista = $("#lista"), painel = $("#painel-filtros"), botao = $("#abrir-filtros");
+
+  const nomeFiltro = (g) => { const [, rot, ops] = GRUPOS_FILTRO.find((x) => x[0] === g); return `${rot}: ${ops.find((o) => o[0] === f[g])?.[1] || ""}`; };
+  const desenhar = (animar = false) => {
+    const termo = f.q.trim().toLowerCase();
     const vis = clientes.filter((c) =>
-      (inativos || c.ativo) &&
+      (f.inativos || c.ativo) &&
       (!termo || [c.nome, c.documento, c.cidade, c.telefone, c.responsavel, c.email].some((v) => String(v || "").toLowerCase().includes(termo))) &&
-      (!sup || (sup === "ativo" ? ["ativo", "vencendo"].includes(c.suporte_status) : c.suporte_status === sup)) &&
-      (!mon || (mon === "problema" ? ["amarelo", "vermelho"].includes(c.monitor_status) : c.monitor_status === mon)) &&
-      (!ass || (ass === "ativa" ? c.assinaturas_ativas > 0 : c.assinaturas_ativas === 0)));
+      (!f.suporte || (f.suporte === "ativo" ? ["ativo", "vencendo"].includes(c.suporte_status) : c.suporte_status === f.suporte)) &&
+      (!f.monitor || (f.monitor === "problema" ? ["amarelo", "vermelho"].includes(c.monitor_status) : c.monitor_status === f.monitor)) &&
+      (!f.assinatura || (f.assinatura === "ativa" ? c.assinaturas_ativas > 0 : c.assinaturas_ativas === 0)));
+
+    // filtros em uso: contador no botão e etiquetas removíveis
+    const ativos = [];
+    if (f.q) ativos.push(["q", `Busca: “${f.q}”`]);
+    for (const [g] of GRUPOS_FILTRO) if (f[g]) ativos.push([g, nomeFiltro(g)]);
+    if (f.inativos) ativos.push(["inativos", "Mostrando inativos"]);
+    const cont = $("#cont-filtros"); cont.hidden = !ativos.length; cont.textContent = ativos.length;
+    $("#filtros-ativos").innerHTML = ativos.map(([k, t]) => `<button type="button" class="filtro-ativo" data-remover="${k}" aria-label="Remover filtro ${esc(t)}">${esc(t)}${ico("fechar")}</button>`).join("");
+    $("#contagem").textContent = vis.length === clientes.length
+      ? `${clientes.length} ${clientes.length === 1 ? "cliente cadastrado" : "clientes cadastrados"}`
+      : `${vis.length} de ${clientes.length} clientes`;
+    $("#fechar-filtros").textContent = vis.length === 1 ? "Ver 1 cliente" : `Ver ${vis.length} clientes`;
+
     if (!clientes.length) { lista.innerHTML = `<div class="vazio">${ico("vazio")}<strong>Nenhum cliente cadastrado.</strong>Comece cadastrando o primeiro cliente no botão “Novo cliente”.</div>`; return; }
-    if (!vis.length) { lista.innerHTML = `<div class="vazio">${ico("vazio")}<strong>Nenhum cliente com esses filtros.</strong><button class="btn pequeno" id="limpar">Limpar filtros</button></div>`; lista.querySelector("#limpar").onclick = () => (location.hash = "#/clientes"); return; }
-    lista.innerHTML = `<div class="tabela-rolagem"><table><thead><tr><th>Cliente</th><th>Cidade</th><th>Suporte</th><th>Assinatura</th><th>Sistema</th></tr></thead><tbody>
-      ${vis.map((c) => `<tr class="clicavel" data-link="#/clientes/${c.id}"><td><div class="cabecalho-cliente linha"><div class="avatar" aria-hidden="true">${esc(iniciais(c.nome))}</div><div><a href="#/clientes/${c.id}">${esc(c.nome)}</a>${c.ativo ? "" : ' <span class="etq neutro">Inativo</span>'}<div class="muted pequeno">${esc(c.documento || c.telefone || "")}</div></div></div></td>
-        <td>${esc([c.cidade, c.uf].filter(Boolean).join(" / ") || "—")}</td>
-        <td>${etq(ETQ_SUPORTE, c.suporte_status)}${c.suporte_fim ? `<div class="muted pequeno">até ${dataBr(c.suporte_fim)}</div>` : ""}</td>
-        <td>${c.assinaturas_ativas ? `${etq(ETQ_ASSIN, "ativa")}<div class="muted pequeno">${moeda(c.mensalidade)}/mês</div>` : '<span class="muted">—</span>'}</td>
-        <td>${etq(ETQ_MONITOR, c.monitor_status)}${c.hb_ultimo ? `<div class="muted pequeno">${esc(tempoDesde(c.hb_ultimo))}</div>` : ""}</td></tr>`).join("")}
-      </tbody></table></div>`;
+    if (!vis.length) { lista.innerHTML = `<div class="vazio">${ico("busca")}<strong>Nenhum cliente com esses filtros.</strong><button class="btn pequeno" id="limpar">Limpar filtros</button></div>`; lista.querySelector("#limpar").onclick = limpar; return; }
+    const cls = animar ? "lc-linha entra" : "lc-linha";
+    lista.innerHTML = `<div class="lista-clientes">
+      <div class="lc-cabecalho" aria-hidden="true"><span>Cliente</span><span>Cidade</span><span>Suporte</span><span>Assinatura</span><span>Sistema</span><span></span></div>
+      ${vis.map((c) => `<a class="${cls}" href="#/clientes/${c.id}">
+        <span class="lc-cliente"><span class="avatar" aria-hidden="true">${esc(iniciais(c.nome))}</span><span class="lc-nome"><strong>${esc(c.nome)}</strong>${c.ativo ? "" : ' <span class="etq neutro">Inativo</span>'}<small>${esc(c.documento || c.telefone || "Sem documento")}</small></span></span>
+        <span class="lc-cidade">${ico("local")}${esc([c.cidade, c.uf].filter(Boolean).join(" / ") || "—")}</span>
+        <span class="lc-col"><span class="lc-rot">Suporte</span>${etq(ETQ_SUPORTE, c.suporte_status)}${c.suporte_fim ? `<small>até ${dataBr(c.suporte_fim)}</small>` : ""}</span>
+        <span class="lc-col"><span class="lc-rot">Assinatura</span>${c.assinaturas_ativas ? `<strong class="mono">${moeda(c.mensalidade)}</strong><small>por mês</small>` : '<span class="muted">Sem assinatura</span>'}</span>
+        <span class="lc-col"><span class="lc-rot">Sistema</span>${etq(ETQ_MONITOR, c.monitor_status)}${c.hb_ultimo ? `<small>${esc(tempoDesde(c.hb_ultimo))}</small>` : ""}</span>
+        <span class="lc-seta">${ico("seta")}</span></a>`).join("")}
+    </div>`;
   };
-  main.querySelectorAll(".filtros input, .filtros select").forEach((el) => el.addEventListener("input", desenhar));
-  main.querySelector("#novo").addEventListener("click", novoCliente);
-  ligarLinhas(main);
-  desenhar();
+  const limpar = () => { Object.assign(f, { q: "", suporte: "", monitor: "", assinatura: "", inativos: false }); sincronizarPainel(); desenhar(); };
+  const sincronizarPainel = () => {
+    $("#busca").value = f.q; $("#f-inativos").checked = f.inativos;
+    painel.querySelectorAll(".chip").forEach((b) => b.setAttribute("aria-pressed", String(f[b.dataset.grupo] === b.dataset.valor)));
+  };
+
+  // abrir e fechar o painel de filtros
+  const abrir = (sim) => {
+    painel.hidden = !sim; botao.setAttribute("aria-expanded", String(sim)); botao.classList.toggle("aberto", sim);
+    if (sim) $("#busca").focus();
+  };
+  botao.addEventListener("click", () => abrir(painel.hidden));
+  $("#fechar-filtros").addEventListener("click", () => { abrir(false); botao.focus(); });
+  $("#limpar-filtros").addEventListener("click", limpar);
+  const foraDoPainel = (ev) => { if (!painel.hidden && !ev.target.closest(".filtro-ancora")) abrir(false); };
+  const teclaEsc = (ev) => { if (ev.key === "Escape" && !painel.hidden) { abrir(false); botao.focus(); } };
+  document.addEventListener("click", foraDoPainel);
+  document.addEventListener("keydown", teclaEsc);
+  window.addEventListener("hashchange", () => { document.removeEventListener("click", foraDoPainel); document.removeEventListener("keydown", teclaEsc); }, { once: true });
+
+  painel.addEventListener("click", (ev) => {
+    const chip = ev.target.closest(".chip");
+    if (!chip) return;
+    f[chip.dataset.grupo] = chip.dataset.valor; sincronizarPainel(); desenhar();
+  });
+  $("#busca").addEventListener("input", (ev) => { f.q = ev.target.value; desenhar(); });
+  $("#f-inativos").addEventListener("change", (ev) => { f.inativos = ev.target.checked; desenhar(); });
+  $("#filtros-ativos").addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-remover]"); if (!b) return;
+    const k = b.dataset.remover; f[k] = k === "inativos" ? false : ""; sincronizarPainel(); desenhar();
+  });
+  $("#novo").addEventListener("click", novoCliente);
+  desenhar(true);
 }
 
 const CAMPOS_CLIENTE = (c = {}) => [

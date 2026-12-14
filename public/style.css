@@ -374,3 +374,88 @@ main .faixa-teste { margin-bottom: 22px; }
   .lateral .rodape { order: 1; margin: 0; }
   .lateral > a { order: 2; }
 }
+
+/* =========================================================================
+   Aba Clientes: botão de filtros com painel e lista sem quadro
+   ========================================================================= */
+.filtro-ancora { position: relative; }
+#abrir-filtros.aberto { border-color: var(--azul-claro); box-shadow: 0 0 0 3px rgba(59, 130, 246, .2); color: #fff; }
+.cont-filtros { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--azul); color: #fff; font-size: 11.5px; font-weight: 700; box-shadow: 0 0 10px rgba(59, 130, 246, .7); animation: abrir .3s var(--mola); }
+.painel-filtros {
+  position: absolute; right: 0; top: calc(100% + 10px); z-index: 20; width: min(400px, calc(100vw - 32px));
+  display: grid; gap: 18px; padding: 20px;
+  background: linear-gradient(180deg, rgba(17, 26, 45, .98), rgba(8, 12, 22, .98)); backdrop-filter: blur(14px);
+  border: 1px solid var(--borda-forte); border-radius: 16px;
+  box-shadow: 0 24px 60px -16px rgba(0, 0, 0, .9), 0 0 50px -18px rgba(59, 130, 246, .6);
+  transform-origin: top right; animation: cair .26s var(--suave);
+}
+.painel-filtros[hidden] { display: none; }
+.painel-filtros::before { content: ""; position: absolute; top: -6px; right: 34px; width: 12px; height: 12px; transform: rotate(45deg); background: #111a2d; border-left: 1px solid var(--borda-forte); border-top: 1px solid var(--borda-forte); }
+@keyframes cair { from { opacity: 0; transform: translateY(-6px) scale(.97); } }
+.painel-filtros .busca { position: relative; display: block; }
+.painel-filtros .busca .icone { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--texto-3); pointer-events: none; }
+.painel-filtros .busca input { padding-left: 38px; }
+.grupo-filtro { display: grid; gap: 8px; }
+.rotulo-grupo { font-size: 11.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--texto-3); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { cursor: pointer; border: 1px solid var(--borda-forte); background: rgba(5, 7, 13, .6); color: var(--texto-2); padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 500; min-height: 32px; transition: background var(--rapido), color var(--rapido), border-color var(--rapido), transform var(--rapido) var(--suave); }
+.chip:hover { color: #fff; border-color: rgba(96, 165, 250, .5); }
+.chip:active { transform: scale(.96); }
+.chip[aria-pressed="true"] { background: linear-gradient(135deg, rgba(59, 130, 246, .9), rgba(29, 78, 216, .9)); border-color: rgba(147, 197, 253, .5); color: #fff; box-shadow: 0 0 16px -4px rgba(59, 130, 246, .9); }
+.interruptor { display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 13.5px; color: var(--texto-2); }
+.interruptor input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.interruptor .trilho { position: relative; width: 38px; height: 22px; border-radius: 999px; background: rgba(148, 163, 184, .25); border: 1px solid var(--borda-forte); transition: background var(--medio); flex: none; }
+.interruptor .trilho::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #cbd5e1; transition: transform var(--medio) var(--mola), background var(--medio); }
+.interruptor input:checked + .trilho { background: var(--azul); }
+.interruptor input:checked + .trilho::after { transform: translateX(16px); background: #fff; }
+.interruptor input:focus-visible + .trilho { outline: 2px solid var(--azul-claro); outline-offset: 2px; }
+.rodape-filtros { display: flex; justify-content: space-between; gap: 10px; padding-top: 14px; border-top: 1px solid var(--borda); }
+
+.filtros-ativos { display: flex; flex-wrap: wrap; gap: 8px; margin: -8px 0 16px; }
+.filtros-ativos:empty { display: none; }
+.filtro-ativo { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; padding: 5px 8px 5px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 500; color: var(--azul-gelo); background: var(--azul-suave); border: 1px solid rgba(96, 165, 250, .3); animation: abrir .3s var(--mola); transition: background var(--rapido), border-color var(--rapido); }
+.filtro-ativo .icone { width: 14px; height: 14px; opacity: .7; }
+.filtro-ativo:hover { background: rgba(240, 82, 82, .14); border-color: rgba(240, 82, 82, .45); color: var(--critico-texto); }
+
+/* lista sem quadro */
+.lista-clientes { display: grid; gap: 6px; }
+.lista-clientes .lc-cabecalho, .lista-clientes .lc-linha { display: grid; grid-template-columns: minmax(240px, 2.3fr) 1.2fr 1.3fr 1.1fr 1.3fr 28px; align-items: center; gap: 16px; padding: 0 18px; }
+.lc-cabecalho { font-size: 11.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--texto-3); padding-bottom: 6px !important; }
+.lc-linha {
+  position: relative; min-height: 76px; color: var(--texto); border-radius: 14px; border: 1px solid transparent;
+  background: linear-gradient(90deg, rgba(17, 26, 45, .55), rgba(17, 26, 45, .15));
+  transition: background var(--medio), border-color var(--medio), transform var(--medio) var(--suave), box-shadow var(--medio);
+}
+.lc-linha::before { content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 3px; border-radius: 0 3px 3px 0; background: var(--azul-claro); box-shadow: 0 0 12px var(--azul); opacity: 0; transform: scaleY(.3); transition: opacity var(--medio), transform var(--medio) var(--suave); }
+.lc-linha:hover { color: var(--texto); background: linear-gradient(90deg, rgba(30, 58, 138, .35), rgba(17, 26, 45, .35)); border-color: var(--borda-forte); transform: translateX(3px); box-shadow: 0 12px 30px -18px rgba(59, 130, 246, .7); }
+.lc-linha:hover::before { opacity: 1; transform: none; }
+.lc-cliente { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.lc-cliente .avatar { width: 42px; height: 42px; border-radius: 12px; font-size: 14px; background: linear-gradient(135deg, #1e3a8a, #2563eb); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .15); transition: box-shadow var(--medio); }
+.lc-linha:hover .lc-cliente .avatar { box-shadow: 0 0 18px -2px rgba(59, 130, 246, .9); }
+.lc-nome { min-width: 0; display: grid; }
+.lc-nome strong { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lc-linha small, .lc-nome small { color: var(--texto-3); font-size: 12.5px; }
+.lc-cidade { display: flex; align-items: center; gap: 6px; color: var(--texto-2); font-size: 14px; }
+.lc-cidade .icone { width: 15px; height: 15px; color: var(--texto-3); }
+.lc-col { display: grid; justify-items: start; gap: 3px; }
+.lc-col .mono { font-size: 14px; font-weight: 600; }
+.lc-rot { display: none; }
+.lc-seta { color: var(--texto-3); display: grid; place-items: center; transition: transform var(--medio) var(--suave), color var(--medio); }
+.lc-linha:hover .lc-seta { color: var(--azul-claro); transform: translateX(4px); }
+
+@media (max-width: 1100px) {
+  .lista-clientes .lc-cabecalho { display: none; }
+  .lista-clientes .lc-linha { grid-template-columns: 1fr 1fr 1fr 24px; grid-template-areas: "cli cli cli seta" "sup ass sis seta"; row-gap: 12px; padding: 14px 16px; }
+  .lc-cliente { grid-area: cli; } .lc-seta { grid-area: seta; }
+  .lc-cidade { display: none; }
+  .lc-col:nth-of-type(3) { grid-area: sup; } .lc-col:nth-of-type(4) { grid-area: ass; } .lc-col:nth-of-type(5) { grid-area: sis; }
+  .lc-rot { display: block; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--texto-3); }
+}
+@media (max-width: 600px) {
+  .lista-clientes .lc-linha { grid-template-columns: 1fr 1fr 20px; grid-template-areas: "cli cli seta" "sup sis seta" "ass ass seta"; }
+  .topo .acoes { width: 100%; }
+  .topo .acoes .btn.primario { flex: 1; justify-content: center; }
+  .painel-filtros { position: fixed; left: 16px; right: 16px; top: auto; bottom: 16px; width: auto; transform-origin: bottom center; }
+  .painel-filtros::before { display: none; }
+}
+.topo { position: relative; z-index: 15; }

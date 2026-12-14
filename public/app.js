@@ -953,5 +953,19 @@ window.addEventListener("unhandledrejection", (ev) => { aviso(ev.reason?.message
   try { eu = await api("GET", "/api/eu"); } catch { eu = null; }
   rotear();
 })();
+// quando sai uma versão nova na Vercel, recarrega a página para não ficar com a tela antiga aberta
+const VERSAO_TELA = new URL(document.currentScript?.src || location.href).searchParams.get("v");
+let ultimaChecagem = 0;
+async function conferirVersao() {
+  if (!VERSAO_TELA || VERSAO_TELA.startsWith("__") || Date.now() - ultimaChecagem < 60000) return;
+  ultimaChecagem = Date.now();
+  try {
+    const r = await fetch("/api/saude", { cache: "no-store" }).then((x) => x.json());
+    if (r.versao && r.versao !== "local" && r.versao !== VERSAO_TELA && !document.querySelector("dialog[open]")) location.reload();
+  } catch { /* sem conexão: tenta depois */ }
+}
+window.addEventListener("hashchange", conferirVersao);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) conferirVersao(); });
+setInterval(conferirVersao, 120000);
 // atualiza o painel sozinho a cada 2 minutos
 setInterval(() => { if (eu && (location.hash === "#/painel" || !location.hash) && !document.querySelector("dialog[open]")) telaPainel().catch(() => {}); }, 120000);

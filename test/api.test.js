@@ -142,6 +142,17 @@ test("regras de uso editáveis e mapa no painel", async () => {
   await api("PUT", "/api/regras", { ...antes, aplicar_vendas: true });
 });
 
+test("localização da cidade tolera grafia diferente", () => {
+  const { localizar } = require("../lib/cidades");
+  const campinas = localizar("Campinas", "SP");
+  for (const [c, u] of [["campinas", ""], ["Campinas - SP", ""], ["Campnas", "SP"], ["CAMPINAS", "São Paulo"]]) {
+    const l = localizar(c, u);
+    assert.ok(l.preciso && l.lat === campinas.lat && l.lng === campinas.lng, c + "/" + u);
+  }
+  assert.equal(localizar("S. Paulo", "SP").preciso, true);
+  assert.equal(localizar("Cidade que não existe", "MG").preciso, false);
+});
+
 test("regras de status do monitoramento", () => {
   const { situacaoMonitor } = require("../lib/app.js");
   const agora = Date.parse("2026-12-14T12:00:00Z");

@@ -98,6 +98,7 @@ const ETQ_MONITOR = {
   verde: ["ok", "Funcionando"], amarelo: ["atencao", "Atenção"], vermelho: ["critico", "Sem sinal"],
   aguardando: ["neutro", "Aguardando 1º sinal"], desligado: ["neutro", "Não monitorado"],
 };
+const UFS = ["AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO"];
 const FORMAS_PAGAMENTO = { pix: "Pix", boleto: "Boleto", credito: "Cartão de crédito", debito: "Cartão de débito", dinheiro: "Dinheiro", transferencia: "Transferência", outro: "Outro" };
 const pagamentoTexto = (v) => !v.forma_pagamento ? '<span class="muted">—</span>'
   : esc(FORMAS_PAGAMENTO[v.forma_pagamento] || v.forma_pagamento) + (v.parcelas > 1 ? `<div class="muted pequeno">${v.parcelas}x de ${moeda(v.valor / v.parcelas)}</div>` : v.parcelas === 1 ? '<div class="muted pequeno">à vista</div>' : "");
@@ -436,7 +437,7 @@ function ligarMapa(raiz, clientes, m) {
       // afastamento na tela: ~10 px sem zoom e cresce conforme aproxima
       const pxPorUnidade = (svg.getScreenCTM()?.a || 1) * z;
       for (const g of grupos) {
-        const n = Number(g.dataset.n), dist = (13 + n * 2) * (1 + 1.3 * Math.log2(z)) / pxPorUnidade, a = Number(g.dataset.a);
+        const n = Number(g.dataset.n), dist = (4 + n * 1.2) * (1 + 0.6 * Math.log2(z)) / pxPorUnidade, a = Number(g.dataset.a);
         g.setAttribute("transform", `translate(${(Number(g.dataset.x) + Math.cos(a) * dist).toFixed(2)} ${(Number(g.dataset.y) + Math.sin(a) * dist).toFixed(2)})`);
       }
       caixa.classList.toggle("com-zoom", z > 1.01);
@@ -683,7 +684,7 @@ const CAMPOS_CLIENTE = (c = {}) => [
   { nome: "email", rotulo: "E-mail", valor: c.email, tipo: "email" },
   { nome: "endereco", rotulo: "Endereço", valor: c.endereco, inteiro: true },
   { nome: "cidade", rotulo: "Cidade", valor: c.cidade },
-  { nome: "uf", rotulo: "UF", valor: c.uf },
+  { nome: "uf", rotulo: "UF", tipo: "select", valor: c.uf || "", opcoes: [["", "Escolha o estado"], ...UFS.map((u) => [u, u])] },
   { nome: "observacoes", rotulo: "Observações", valor: c.observacoes, tipo: "textarea" },
 ];
 function novoCliente() {

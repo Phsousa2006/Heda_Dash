@@ -62,6 +62,14 @@ const ico = (n) => `<svg class="icone" viewBox="0 0 24 24" aria-hidden="true">${
 const iniciais = (nome) => String(nome || "?").trim().split(/\s+/).filter((p) => p.length > 2 || /^[A-ZÀ-Ú]/.test(p)).slice(0, 2).map((p) => p[0]).join("").toUpperCase() || "?";
 const ESQUELETO = `<div class="esqueleto-tela"><div class="linha-kpi"><div class="esqueleto"></div><div class="esqueleto"></div><div class="esqueleto"></div><div class="esqueleto"></div></div><div class="esqueleto bloco"></div></div>`;
 
+// enquanto a página rola, o mouse não dispara efeitos de "passar por cima" (deixa a rolagem lisa)
+let fimRolagem = 0;
+addEventListener("scroll", () => {
+  if (!fimRolagem) document.documentElement.classList.add("rolando");
+  clearTimeout(fimRolagem);
+  fimRolagem = setTimeout(() => { document.documentElement.classList.remove("rolando"); fimRolagem = 0; }, 160);
+}, { passive: true });
+
 // ------------------------------------------------------------ efeitos: entrada em cascata, contadores e brilho
 const semMovimento = matchMedia("(prefers-reduced-motion: reduce)").matches;
 function contar(el) {
@@ -330,7 +338,7 @@ async function telaPainel() {
     <section class="cartao entra" data-mt><h2><span class="titulo-ico">${ico("venda")}Últimas vendas</span></h2>${tabelaUltimasVendas(d.ultimas_vendas)}</section>`);
   graficoBarras(main.querySelector("#grafico-vendas"), d.vendas_por_mes);
   ligarLinhas(main);
-  ligarMapa(main, d.mapa);
+  ligarMapa(main, d.mapa, mapa);
 }
 
 // mapa do Brasil em hexágonos dentro de um "globo", com os clientes marcados pela cidade
@@ -338,8 +346,7 @@ function desenharMapa(m, clientes) {
   const P = m.proj, W = m.largura, H = m.altura;
   const xy = (lat, lng) => [(lng - P.oeste) * P.cos * P.esc, (P.norte - lat) * P.esc];
   const ufsComCliente = new Set(clientes.map((c) => c.uf));
-  const r = (m.raio * 1.05).toFixed(2);
-  const pts = m.pontos.map(([x, y, uf]) => `<circle cx="${x}" cy="${y}" r="${r}"${ufsComCliente.has(uf) ? ' class="uf-ativa"' : ""}/>`).join("");
+  void ufsComCliente;
   // clientes na mesma cidade ficam em volta do ponto da cidade (separam ao dar zoom)
   const porLugar = {};
   clientes.forEach((c, i) => { const k = c.lat.toFixed(3) + "," + c.lng.toFixed(3); (porLugar[k] = porLugar[k] || []).push(i); });
@@ -357,22 +364,52 @@ function desenharMapa(m, clientes) {
     return `<a class="marca-cli ${tomCliente(c)}" href="#/clientes/${c.id}" data-i="${i}" aria-label="${esc(c.nome)}, ${esc(c.cidade || "")} ${esc(c.uf)}">
       <g class="pos" data-x="${x.toFixed(2)}" data-y="${y.toFixed(2)}"${a === null ? "" : ` data-a="${a.toFixed(4)}" data-n="${n}"`} transform="translate(${x.toFixed(2)} ${y.toFixed(2)})"><g class="escala"><circle class="onda" r="5"/><circle class="aura" r="9"/><circle class="nucleo" r="3.6"/></g></g></a>`;
   }).join("");
-  return `<svg class="mapa-svg" viewBox="-12 -12 ${(W + 24).toFixed(1)} ${(H + 24).toFixed(1)}" role="img" aria-label="Mapa do Brasil com ${clientes.length} clientes marcados. Use a roda do mouse para dar zoom e arraste para mover.">
-    <defs>
-      <radialGradient id="g-hex" gradientUnits="userSpaceOnUse" cx="${W * 0.55}" cy="${H * 0.4}" r="${W * 0.7}"><stop offset="0" stop-color="#93c5fd"/><stop offset=".55" stop-color="#6366f1"/><stop offset="1" stop-color="#7c3aed"/></radialGradient></defs>
-    <g class="camada"><g class="hexes" fill="url(#g-hex)">${pts}</g>
-    <g class="marcas">${marcas}</g></g></svg>
+  const vb = `-12 -12 ${(W + 24).toFixed(1)} ${(H + 24).toFixed(1)}`;
+  // duas camadas: os milhares de pontos ficam num desenho parado, e os marcadores (que piscam) num desenho separado,
+  // assim a animação dos marcadores não obriga o navegador a redesenhar o mapa inteiro a cada quadro
+  // os milhares de pontos do Brasil são pintados num canvas (uma imagem só), que rola e dá zoom sem pesar;
+  // os marcadores dos clientes ficam num desenho por cima
+  return `<canvas class="mapa-svg mapa-fundo" aria-hidden="true"></canvas>
+    <svg class="mapa-svg mapa-topo" viewBox="${vb}" role="img" aria-label="Mapa do Brasil com ${clientes.length} clientes marcados. Use a roda do mouse para dar zoom e arraste para mover.">
+    <g class="camada"><g class="marcas">${marcas}</g></g></svg>
     <div class="zoom-dica">Role para dar zoom · arraste para mover</div>`;
 }
-function ligarMapa(raiz, clientes) {
+function ligarMapa(raiz, clientes, m) {
   const caixa = raiz.querySelector("#globo"), dica = raiz.querySelector("#dica-mapa");
   if (!caixa || !dica) return;
-  const svg = caixa.querySelector("svg"); if (!svg) return;
-  const camada = svg.querySelector(".camada"), escalas = [...svg.querySelectorAll(".marca-cli .escala")];
+  const svg = caixa.querySelector(".mapa-topo"), fundo = caixa.querySelector(".mapa-fundo"); if (!svg || !fundo || !m) return;
+  const camadas = [...caixa.querySelectorAll(".camada")], escalas = [...svg.querySelectorAll(".marca-cli .escala")];
   const grupos = [...svg.querySelectorAll(".marca-cli .pos[data-a]")];
   // grade com os pontos do mapa, para saber se o mouse está mesmo em cima do Brasil
   const CEL = 5, celulas = new Set();
-  svg.querySelectorAll(".hexes circle").forEach((c) => celulas.add(Math.round(c.cx.baseVal.value / CEL) + "," + Math.round(c.cy.baseVal.value / CEL)));
+  for (const [x, y] of m.pontos) celulas.add(Math.round(x / CEL) + "," + Math.round(y / CEL));
+  // pintura dos pontos no canvas, seguindo o mesmo enquadramento do desenho de cima
+  const ufsAtivas = new Set(clientes.map((c) => c.uf)), raio = m.raio * 1.05;
+  const ctx = fundo.getContext("2d");
+  const pintar = () => {
+    const dpr = Math.min(2, devicePixelRatio || 1), cw = fundo.clientWidth, ch = fundo.clientHeight;
+    if (!cw || !ch) return;
+    if (fundo.width !== Math.round(cw * dpr) || fundo.height !== Math.round(ch * dpr)) { fundo.width = Math.round(cw * dpr); fundo.height = Math.round(ch * dpr); }
+    const e = Math.min(cw / W, ch / H), ox = (cw - W * e) / 2 - X0 * e, oy = (ch - H * e) / 2 - Y0 * e;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, cw, ch);
+    const k = e * z, bx = ox + tx * e, by = oy + ty * e, r = raio * k;
+    const g = ctx.createRadialGradient(bx + m.largura * 0.55 * k, by + m.altura * 0.4 * k, 0, bx + m.largura * 0.55 * k, by + m.altura * 0.4 * k, m.largura * 0.7 * k);
+    g.addColorStop(0, "#93c5fd"); g.addColorStop(0.55, "#6366f1"); g.addColorStop(1, "#7c3aed");
+    ctx.fillStyle = g;
+    for (const ativa of [false, true]) {
+      ctx.globalAlpha = ativa ? 0.9 : 0.38;
+      ctx.beginPath();
+      for (const [x, y, uf] of m.pontos) {
+        if (ufsAtivas.has(uf) !== ativa) continue;
+        const px = bx + x * k, py = by + y * k;
+        if (px < -r || py < -r || px > cw + r || py > ch + r) continue;
+        ctx.moveTo(px + r, py); ctx.arc(px, py, r, 0, 6.2832);
+      }
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  };
+  new ResizeObserver(() => pintar()).observe(fundo);
   svg.querySelectorAll(".marca-cli .pos").forEach((g) => celulas.add(Math.round(g.dataset.x / CEL) + "," + Math.round(g.dataset.y / CEL)));
   const sobreOMapa = (px, py) => {
     const cx = Math.round((px - tx) / z / CEL), cy = Math.round((py - ty) / z / CEL);
@@ -391,7 +428,9 @@ function ligarMapa(raiz, clientes) {
   const aplicar = () => {
     cancelAnimationFrame(quadro);
     quadro = requestAnimationFrame(() => {
-      camada.setAttribute("transform", `translate(${tx.toFixed(2)} ${ty.toFixed(2)}) scale(${z.toFixed(4)})`);
+      const t = `translate(${tx.toFixed(2)} ${ty.toFixed(2)}) scale(${z.toFixed(4)})`;
+      for (const c of camadas) c.setAttribute("transform", t);
+      pintar();
       const k = (1 / Math.pow(z, 0.85)).toFixed(4); // marcadores quase do mesmo tamanho na tela
       for (const e of escalas) e.setAttribute("transform", `scale(${k})`);
       // afastamento na tela: ~10 px sem zoom e cresce conforme aproxima

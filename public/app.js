@@ -319,44 +319,107 @@ async function telaPainel() {
 
 // mapa do Brasil em hexágonos dentro de um "globo", com os clientes marcados pela cidade
 function desenharMapa(m, clientes) {
-  const P = m.proj, pad = 0, W = m.largura + pad * 2, H = m.altura + pad * 2;
-  const xy = (lat, lng) => [pad + (lng - P.oeste) * P.cos * P.esc, pad + (P.norte - lat) * P.esc];
+  const P = m.proj, W = m.largura, H = m.altura;
+  const xy = (lat, lng) => [(lng - P.oeste) * P.cos * P.esc, (P.norte - lat) * P.esc];
   const ufsComCliente = new Set(clientes.map((c) => c.uf));
-  const r = m.raio * 1.18, hx = [0, 1, 2, 3, 4, 5].map((k) => { const a = (Math.PI / 3) * k + Math.PI / 6; return `${(r * Math.cos(a)).toFixed(2)},${(r * Math.sin(a)).toFixed(2)}`; }).join(" ");
-  const pts = m.pontos.map(([x, y, uf]) => `<use href="#hx" x="${(x + pad).toFixed(1)}" y="${(y + pad).toFixed(1)}"${ufsComCliente.has(uf) ? ' class="uf-ativa"' : ""}/>`).join("");
-  // clientes na mesma cidade ficam lado a lado
-  const usados = {};
+  const r = (m.raio * 1.05).toFixed(2);
+  const pts = m.pontos.map(([x, y, uf]) => `<circle cx="${x}" cy="${y}" r="${r}"${ufsComCliente.has(uf) ? ' class="uf-ativa"' : ""}/>`).join("");
+  // clientes na mesma cidade ficam em volta do ponto da cidade (separam ao dar zoom)
+  const porLugar = {};
+  clientes.forEach((c, i) => { const k = c.lat.toFixed(3) + "," + c.lng.toFixed(3); (porLugar[k] = porLugar[k] || []).push(i); });
+  const pos = [];
+  for (const lista of Object.values(porLugar)) {
+    lista.forEach((i, j) => {
+      let [x, y] = xy(clientes[i].lat, clientes[i].lng);
+      if (lista.length > 1) { const a = (2 * Math.PI * j) / lista.length - Math.PI / 2, d = 1.4 + lista.length * 0.15; x += Math.cos(a) * d; y += Math.sin(a) * d; }
+      pos[i] = [x, y];
+    });
+  }
   const marcas = clientes.map((c, i) => {
-    let [x, y] = xy(c.lat, c.lng);
-    const k = x.toFixed(0) + "," + y.toFixed(0); const n = usados[k] = (usados[k] || 0) + 1;
-    if (n > 1) { const a = n * 2.1; x += Math.cos(a) * 7; y += Math.sin(a) * 7; }
+    const [x, y] = pos[i];
     return `<a class="marca-cli ${tomCliente(c)}" href="#/clientes/${c.id}" data-i="${i}" aria-label="${esc(c.nome)}, ${esc(c.cidade || "")} ${esc(c.uf)}">
-      <circle class="onda" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5"/><circle class="aura" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="9"/><circle class="nucleo" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.6"/></a>`;
+      <g transform="translate(${x.toFixed(2)} ${y.toFixed(2)})"><g class="escala"><circle class="onda" r="5"/><circle class="aura" r="9"/><circle class="nucleo" r="3.6"/></g></g></a>`;
   }).join("");
-  return `<svg class="mapa-svg" viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}" role="img" aria-label="Mapa do Brasil com ${clientes.length} clientes marcados">
-    <defs><polygon id="hx" points="${hx}"/>
-      <radialGradient id="g-hex" cx="50%" cy="40%" r="65%"><stop offset="0" stop-color="#93c5fd"/><stop offset=".6" stop-color="#6366f1"/><stop offset="1" stop-color="#7c3aed"/></radialGradient></defs>
-    <g class="hexes" fill="url(#g-hex)">${pts}</g>
-    <g class="marcas">${marcas}</g></svg>`;
+  return `<svg class="mapa-svg" viewBox="-12 -12 ${(W + 24).toFixed(1)} ${(H + 24).toFixed(1)}" role="img" aria-label="Mapa do Brasil com ${clientes.length} clientes marcados. Use a roda do mouse para dar zoom e arraste para mover.">
+    <defs>
+      <radialGradient id="g-hex" gradientUnits="userSpaceOnUse" cx="${W * 0.55}" cy="${H * 0.4}" r="${W * 0.7}"><stop offset="0" stop-color="#93c5fd"/><stop offset=".55" stop-color="#6366f1"/><stop offset="1" stop-color="#7c3aed"/></radialGradient></defs>
+    <g class="camada"><g class="hexes" fill="url(#g-hex)">${pts}</g>
+    <g class="marcas">${marcas}</g></g></svg>
+    <div class="zoom-ctl"><button type="button" data-zoom="1.6" aria-label="Aproximar" title="Aproximar">${ico("mais")}</button><button type="button" data-zoom="0.625" aria-label="Afastar" title="Afastar"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button><button type="button" data-zoom="0" aria-label="Ver o Brasil todo" title="Ver o Brasil todo"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6M21 9V3h-6M3 15v6h6M21 15v6h-6"/></svg></button></div>
+    <div class="zoom-dica">Role para dar zoom · arraste para mover</div>`;
 }
 function ligarMapa(raiz, clientes) {
-  const globo = raiz.querySelector("#globo"), dica = raiz.querySelector("#dica-mapa");
-  if (!globo || !dica) return;
+  const caixa = raiz.querySelector("#globo"), dica = raiz.querySelector("#dica-mapa");
+  if (!caixa || !dica) return;
+  const svg = caixa.querySelector("svg"); if (!svg) return;
+  const camada = svg.querySelector(".camada"), escalas = [...svg.querySelectorAll(".marca-cli .escala")];
+  const vb = svg.viewBox.baseVal, X0 = vb.x, Y0 = vb.y, W = vb.width, H = vb.height;
+  let z = 1, tx = 0, ty = 0, quadro = 0;
+  const limitar = () => {
+    z = Math.min(10, Math.max(1, z));
+    tx = Math.min(X0 * (1 - z), Math.max((X0 + W) * (1 - z), tx)); ty = Math.min(Y0 * (1 - z), Math.max((Y0 + H) * (1 - z), ty));
+  };
+  const aplicar = () => {
+    cancelAnimationFrame(quadro);
+    quadro = requestAnimationFrame(() => {
+      camada.setAttribute("transform", `translate(${tx.toFixed(2)} ${ty.toFixed(2)}) scale(${z.toFixed(4)})`);
+      const k = (1 / Math.pow(z, 0.85)).toFixed(4); // marcadores quase do mesmo tamanho na tela
+      for (const e of escalas) e.setAttribute("transform", `scale(${k})`);
+      caixa.classList.toggle("com-zoom", z > 1.01);
+    });
+  };
+  // ponto do mapa (unidades do viewBox) sob a posição do mouse
+  const ponto = (ev) => { const r = svg.getBoundingClientRect(); return [X0 + ((ev.clientX - r.left) / r.width) * W, Y0 + ((ev.clientY - r.top) / r.height) * H]; };
+  const zoomEm = (fator, px, py) => {
+    const novo = Math.min(10, Math.max(1, z * fator)), f = novo / z;
+    tx = px - (px - tx) * f; ty = py - (py - ty) * f; z = novo; limitar(); aplicar();
+  };
+  svg.addEventListener("wheel", (ev) => {
+    ev.preventDefault();
+    const [px, py] = ponto(ev);
+    zoomEm(Math.exp(-ev.deltaY * (ev.deltaMode === 1 ? 0.05 : 0.0018)), px, py);
+    esconder();
+  }, { passive: false });
+  caixa.querySelector(".zoom-ctl").addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-zoom]"); if (!b) return;
+    const f = Number(b.dataset.zoom);
+    if (!f) { z = 1; tx = 0; ty = 0; aplicar(); return; }
+    zoomEm(f, X0 + W / 2, Y0 + H / 2);
+  });
+  svg.addEventListener("dblclick", (ev) => { if (ev.target.closest(".marca-cli")) return; ev.preventDefault(); const [px, py] = ponto(ev); zoomEm(2, px, py); });
+  // arrastar para mover (mouse e dedo)
+  let arrasto = null, moveu = false;
+  svg.addEventListener("pointerdown", (ev) => {
+    if (z <= 1.01 || ev.button !== 0) return;
+    arrasto = { x: ev.clientX, y: ev.clientY, tx, ty, k: W / svg.getBoundingClientRect().width }; moveu = false;
+  });
+  svg.addEventListener("pointermove", (ev) => {
+    if (!arrasto) return;
+    const dx = ev.clientX - arrasto.x, dy = ev.clientY - arrasto.y;
+    if (!moveu && Math.hypot(dx, dy) < 4) return;
+    if (!moveu) { moveu = true; caixa.classList.add("arrastando"); esconder(); svg.setPointerCapture(ev.pointerId); }
+    tx = arrasto.tx + dx * arrasto.k; ty = arrasto.ty + dy * arrasto.k; limitar(); aplicar();
+  });
+  const soltar = () => { arrasto = null; caixa.classList.remove("arrastando"); };
+  svg.addEventListener("pointerup", soltar);
+  svg.addEventListener("pointercancel", soltar);
+  svg.addEventListener("click", (ev) => { if (moveu) { ev.preventDefault(); moveu = false; } }, true);
+
   const mostrar = (a) => {
+    if (arrasto && moveu) return;
     const c = clientes[a.dataset.i];
-    const gr = globo.parentElement.getBoundingClientRect(), r = a.getBoundingClientRect();
+    const gr = caixa.parentElement.getBoundingClientRect(), r = a.querySelector(".nucleo").getBoundingClientRect();
     dica.innerHTML = `<strong>${esc(c.nome)}</strong><span>${ico("local")}${esc(c.cidade || "")}${c.cidade ? " / " : ""}${esc(c.uf)}${c.preciso ? "" : " (aprox.)"}</span><span class="etqs">${etq(ETQ_SUPORTE, c.suporte_status)}${etq(ETQ_MONITOR, c.monitor_status)}</span>`;
     dica.style.setProperty("--x", (r.left + r.width / 2 - gr.left) + "px");
     dica.style.setProperty("--y", (r.top - gr.top) + "px");
     dica.classList.add("visivel");
   };
-  const esconder = () => dica.classList.remove("visivel");
-  globo.addEventListener("mouseover", (ev) => { const a = ev.target.closest(".marca-cli"); a ? mostrar(a) : esconder(); });
-  globo.addEventListener("mouseleave", esconder);
-  globo.addEventListener("focusin", (ev) => { const a = ev.target.closest(".marca-cli"); if (a) mostrar(a); });
-  globo.addEventListener("focusout", esconder);
+  function esconder() { dica.classList.remove("visivel"); }
+  svg.addEventListener("mouseover", (ev) => { const a = ev.target.closest(".marca-cli"); a ? mostrar(a) : esconder(); });
+  svg.addEventListener("mouseleave", esconder);
+  svg.addEventListener("focusin", (ev) => { const a = ev.target.closest(".marca-cli"); if (a) mostrar(a); });
+  svg.addEventListener("focusout", esconder);
 }
-
 function tabelaSuporte(lista, vazio) {
   if (!lista.length) return `<div class="vazio">${ico("vazio")}${esc(vazio)}</div>`;
   return `<div class="tabela-rolagem"><table><thead><tr><th>Cliente</th><th>Fim do suporte</th><th>Situação</th></tr></thead><tbody>

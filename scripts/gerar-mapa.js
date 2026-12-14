@@ -37,7 +37,7 @@ const ufDoPonto = (lng, lat) => { for (const p of poligonos) if (dentro(lng, lat
 const B = { oeste: -74.2, leste: -34.6, norte: 5.5, sul: -34 }, COS = Math.cos((-14 * Math.PI) / 180);
 const ESC = 10; // unidades por grau
 const W = (B.leste - B.oeste) * COS * ESC, H = (B.norte - B.sul) * ESC;
-const PASSO = 0.62; // graus entre pontos
+const PASSO = 0.4; // graus entre pontos
 const pontos = [];
 let linha = 0;
 for (let lat = B.norte; lat >= B.sul; lat -= PASSO * 0.866, linha++) {

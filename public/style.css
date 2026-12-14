@@ -107,7 +107,7 @@ code, .mono { font-family: "Fira Code", ui-monospace, monospace; }
 .lateral .rodape .quem span { display: block; color: var(--texto-3); font-size: 12px; }
 .lateral .rodape button { background: none; border: 1px solid transparent; color: var(--texto-3); padding: 8px; cursor: pointer; border-radius: 8px; display: grid; place-items: center; transition: color var(--rapido), background var(--rapido); }
 .lateral .rodape button:hover { color: #fff; background: rgba(240, 82, 82, .12); }
-.conteudo { padding: 30px 36px 56px; max-width: 1320px; width: 100%; min-width: 0; }
+.conteudo { padding: 30px clamp(16px, 2.5vw, 40px) 56px; width: 100%; min-width: 0; }
 .topo { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 24px; flex-wrap: wrap; }
 .topo .sub { color: var(--texto-2); margin-top: 6px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .sobretitulo { color: var(--azul-claro); font-size: 12px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; margin-bottom: 6px; display: block; }
@@ -484,8 +484,7 @@ main .faixa-teste { margin-bottom: 22px; }
 }
 
 /* painel ocupa a largura toda */
-.conteudo-painel { max-width: 1520px; }
-.hero { position: relative; display: grid; grid-template-columns: minmax(250px, 300px) minmax(0, 1fr) minmax(240px, 280px); gap: 28px; align-items: start; padding: 8px 0 12px; margin-bottom: 20px; }
+.hero { position: relative; display: grid; grid-template-columns: minmax(250px, 340px) minmax(0, 1fr) minmax(240px, 320px); gap: 28px; align-items: start; padding: 8px 0 12px; margin-bottom: 20px; }
 .hero-esq, .hero-dir { display: flex; flex-direction: column; gap: 26px; position: relative; z-index: 2; }
 .hero-titulo { font-size: 34px; font-weight: 700; letter-spacing: -.02em; color: #fff; margin-top: 4px; }
 .hero .sobretitulo { text-transform: none; letter-spacing: 0; font-size: 12.5px; color: var(--texto-3); }
@@ -506,10 +505,17 @@ main .faixa-teste { margin-bottom: 22px; }
 
 /* mapa do Brasil */
 .hero-centro { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; }
-.mapa-br { position: relative; width: min(100%, 540px); aspect-ratio: 384 / 395; }
-.mapa-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.mapa-svg .hexes use { opacity: .38; }
-.mapa-svg .hexes use.uf-ativa { opacity: .9; }
+.mapa-br { position: relative; width: min(100%, 780px); aspect-ratio: 408 / 419; }
+.mapa-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; touch-action: pan-y; user-select: none; }
+.mapa-br.com-zoom .mapa-svg { cursor: grab; touch-action: none; }
+.mapa-br.arrastando .mapa-svg { cursor: grabbing; }
+.mapa-svg .hexes circle { opacity: .38; }
+.mapa-svg .hexes circle.uf-ativa { opacity: .9; }
+.zoom-ctl { position: absolute; top: 8px; right: 8px; display: flex; flex-direction: column; gap: 6px; z-index: 3; }
+.zoom-ctl button { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 10px; border: 1px solid rgba(167, 139, 250, .3); background: rgba(13, 16, 36, .92); color: var(--texto); cursor: pointer; transition: background var(--rapido), border-color var(--rapido); }
+.zoom-ctl button:hover { background: rgba(79, 70, 229, .35); border-color: rgba(167, 139, 250, .6); }
+.zoom-dica { position: absolute; left: 0; bottom: 0; font-size: 12px; color: var(--texto-3); pointer-events: none; }
+@media (hover: none) { .zoom-dica { display: none; } }
 .marca-cli { cursor: pointer; outline: none; }
 .marca-cli .nucleo { fill: #fff; stroke: var(--cor); stroke-width: 2; }
 .marca-cli .aura { fill: var(--cor); opacity: .28; transition: opacity var(--rapido); }
@@ -602,7 +608,7 @@ a.card-v:hover { transform: translateY(-3px); color: var(--texto-2); border-colo
 .form-regras .acoes { margin-top: 12px; justify-content: flex-end; }
 
 /* telas menores */
-@media (max-width: 1280px) {
+@media (max-width: 1440px) {
   .cards-valores { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 1180px) {

@@ -11,7 +11,17 @@ Sistema interno da empresa para acompanhar os clientes do Sistema de Estoque:
 
 Roda na **Vercel** (banco Postgres da Neon + arquivos no Vercel Blob privado) ou no seu computador (SQLite e pasta local, sem configurar nada). O código é o mesmo; ele escolhe sozinho pelo que estiver configurado.
 
-## Colocar na Vercel (passo a passo)
+## Versão de teste na Vercel (sem configurar nada)
+
+Se a Vercel não tiver banco configurado, o sistema entra sozinho no **modo de teste**: já vem com clientes, vendas, contratos e sinais de exemplo, e a tela de entrada mostra o login (`admin` / `demo1234`).
+
+1. Na Vercel: **Add New → Project** e importe o repositório `Heda_Dash`.
+2. Deixe *Framework Preset* em **Other** e clique em **Deploy**.
+3. Abra o endereço que a Vercel mostrar.
+
+No modo de teste os dados ficam numa pasta temporária: dá para cadastrar e testar à vontade, mas eles podem sumir quando o servidor reinicia, e os contratos ficam limitados a 4 MB. Quem tiver o endereço consegue entrar, então não coloque dados reais. Quando criar o banco (passos abaixo), o modo de teste desliga sozinho.
+
+## Colocar na Vercel para uso real (passo a passo)
 
 1. Na Vercel: **Add New → Project** e importe o repositório `Heda_Dash`. Deixe *Framework Preset* em **Other** e clique em **Deploy**. Até terminar os passos abaixo, o sistema mostra uma mensagem dizendo o que falta configurar.
 2. **Banco de dados:** no projeto, aba **Storage → Create Database → Neon (Postgres)**, plano gratuito, região *São Paulo* (ou a mais próxima) e conecte ao projeto. A Vercel cria a variável `DATABASE_URL` sozinha.
@@ -40,6 +50,7 @@ No computador os dados ficam na pasta `dados/` (banco `gestao.db` e pasta `contr
 |---|---|---|
 | `DATABASE_URL` | — | Postgres (Neon). Sem ela, usa SQLite local |
 | `BLOB_READ_WRITE_TOKEN` | — | Vercel Blob privado para os contratos. Sem ela, usa a pasta local |
+| `MODO_TESTE` | — | `1` força o modo de teste com dados de exemplo |
 | `ADMIN_SENHA` | aleatória no PC | Senha do `admin` criado no primeiro uso (obrigatória na Vercel) |
 | `SUPORTE_DIAS` | 90 | Dias de suporte padrão de cada venda |
 | `AVISO_DIAS` | 15 | A partir de quantos dias o suporte aparece como "vencendo" |

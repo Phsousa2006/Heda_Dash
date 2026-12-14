@@ -175,3 +175,6 @@ details.tabela-dados summary { cursor: pointer; color: var(--texto-2); font-size
 [data-mt] { margin-top: 16px; }
 .sem-quebra { white-space: nowrap; }
 .conteudo, .grade-2 > *, .pilha > * { min-width: 0; }
+.faixa-teste { background: var(--atencao-fundo); color: var(--atencao-texto); border: 1px solid #f3d27a; border-radius: var(--raio); padding: 10px 14px; font-size: 13px; }
+main .faixa-teste { margin-bottom: 18px; }
+.faixa-teste code { background: rgba(255, 255, 255, .7); padding: 1px 5px; border-radius: 4px; }

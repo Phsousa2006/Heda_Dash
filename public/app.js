@@ -121,8 +121,15 @@ function telaLogin() {
     <label class="campo">Usuário<input name="usuario" autocomplete="username" required></label>
     <label class="campo">Senha<input name="senha" type="password" autocomplete="current-password" required></label>
     <div class="erro-form" hidden></div>
-    <button class="btn primario" type="submit">Entrar</button></form></div>`;
+    <button class="btn primario" type="submit">Entrar</button>
+    <div class="faixa-teste" id="dica-teste" hidden></div></form></div>`;
   const f = document.getElementById("form-login");
+  fetch("/api/saude").then((r) => r.json()).then((s) => {
+    if (!s.teste) return;
+    const d = document.getElementById("dica-teste");
+    d.hidden = false;
+    d.innerHTML = `<strong>Versão de teste.</strong> Entre com o usuário <code>${esc(s.teste.usuario)}</code> e a senha <code>${esc(s.teste.senha)}</code>.`;
+  }).catch(() => {});
   f.usuario.focus();
   f.addEventListener("submit", async (ev) => {
     ev.preventDefault();
@@ -145,7 +152,7 @@ function moldura(secao, conteudo) {
       <a href="#/config" class="${secao === "config" ? "ativo" : ""}">Configurações</a>
       <div class="rodape"><div>${esc(eu?.nome)}</div><button type="button" id="sair">Sair</button></div>
     </nav>
-    <main class="conteudo" id="principal">${conteudo}</main></div>`;
+    <main class="conteudo" id="principal">${eu?.config?.teste ? `<div class="faixa-teste" data-faixa><strong>Versão de teste.</strong> Os dados são de exemplo e podem ser apagados quando o servidor reinicia. Fique à vontade para cadastrar e testar.</div>` : ""}${conteudo}</main></div>`;
   document.getElementById("sair").addEventListener("click", async () => {
     await api("POST", "/api/logout").catch(() => {}); eu = null; telaLogin();
   });
@@ -424,14 +431,14 @@ function abaContratos(el, d, recarregar) {
   el.querySelector("#enviar").addEventListener("click", () => formulario({
     titulo: "Enviar contrato assinado", botao: "Enviar contrato",
     campos: [
-      { nome: "arquivo", rotulo: "Arquivo do contrato", tipo: "file", obrigatorio: true, aceitar: ".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx", ajuda: "PDF, imagem ou Word, até 20 MB." },
+      { nome: "arquivo", rotulo: "Arquivo do contrato", tipo: "file", obrigatorio: true, aceitar: ".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx", ajuda: `PDF, imagem ou Word, até ${Math.round(eu.config.max_arquivo / 1048576)} MB.` },
       { nome: "titulo", rotulo: "Título", inteiro: true, ajuda: "Ex.: Contrato de licença e suporte. Se ficar vazio, usa o nome do arquivo." },
       { nome: "data_assinatura", rotulo: "Data da assinatura", tipo: "date", valor: hojeLocal() },
       { nome: "validade", rotulo: "Válido até", tipo: "date" },
       { nome: "observacoes", rotulo: "Observações", tipo: "textarea" },
     ],
     enviar: async (f) => {
-      if (f.arquivo.size > 20 * 1024 * 1024) throw new Error("O arquivo passa de 20 MB.");
+      if (f.arquivo.size > eu.config.max_arquivo) throw new Error(`O arquivo passa de ${Math.round(eu.config.max_arquivo / 1048576)} MB.`);
       const dados = { nome: f.arquivo.name, titulo: f.titulo, data_assinatura: f.data_assinatura, validade: f.validade, observacoes: f.observacoes };
       if (eu.config.armazenamento === "blob") {
         // na Vercel: o arquivo vai direto do navegador para o Blob privado e depois é registrado

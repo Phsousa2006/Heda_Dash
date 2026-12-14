@@ -61,6 +61,10 @@ No computador os dados ficam na pasta `dados/` (banco `gestao.db` e pasta `contr
 | `HB_RETENCAO_DIAS` | 30 | Por quantos dias o histórico de sinais é guardado |
 | `FUSO` | America/Sao_Paulo | Fuso usado para "hoje" |
 
+As regras de suporte, sinal, backup e disco também podem ser editadas na tela **Configurações → Regras de uso**. O que for salvo lá fica no banco e vale no lugar das variáveis acima.
+
+O mapa do painel localiza cada cliente pela **cidade e UF** do cadastro, sem serviço externo. Os dados das cidades vêm de `kelvins/municipios-brasileiros` e o contorno dos estados de `codeforamerica/click_that_hood`; para atualizar, rode `node scripts/gerar-mapa.js municipios.csv estados.csv brazil-states.geojson`.
+
 ### Estrutura
 
 - `public/` tela (HTML, CSS e JavaScript puro). `public/vendor/blob-upload.js` é gerado por `npm run vendor:blob`.

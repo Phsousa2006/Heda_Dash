@@ -125,6 +125,23 @@ test("heartbeat: chave por cliente, só dados técnicos e status no painel", asy
   assert.equal((await sinal(chave, {})).status, 401);
 });
 
+test("regras de uso editáveis e mapa no painel", async () => {
+  const antes = (await api("GET", "/api/regras")).dados.regras;
+  assert.equal(antes.suporte_dias, 90);
+  assert.equal((await api("PUT", "/api/regras", { ...antes, hb_vermelho_min: 30 })).status, 400); // vermelho menor que amarelo
+  assert.equal((await api("PUT", "/api/regras", { ...antes, aviso_dias: 0 })).status, 400);
+  const r = await api("PUT", "/api/regras", { ...antes, aviso_dias: 40, suporte_dias: 100, aplicar_vendas: true });
+  assert.equal(r.status, 200);
+  assert.ok(r.dados.vendas_atualizadas >= 3);
+  const eu = (await api("GET", "/api/eu")).dados.config;
+  assert.equal(eu.suporte_dias, 100);
+  const p = (await api("GET", "/api/painel")).dados;
+  assert.equal(p.aviso_dias, 40);
+  const alfa = p.mapa.find((c) => c.nome === "Retífica Alfa");
+  assert.ok(alfa && alfa.preciso && Math.abs(alfa.lat + 22.9) < 0.2, "Campinas no mapa");
+  await api("PUT", "/api/regras", { ...antes, aplicar_vendas: true });
+});
+
 test("regras de status do monitoramento", () => {
   const { situacaoMonitor } = require("../lib/app.js");
   const agora = Date.parse("2026-12-14T12:00:00Z");

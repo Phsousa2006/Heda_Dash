@@ -208,12 +208,12 @@ function moldura(secao, conteudo) {
     <nav class="lateral" aria-label="Menu">
       <div class="marca"><img src="/icone.svg" alt="" width="34" height="34"><span>Gestão de Clientes<small>Heda · painel interno</small></span></div>
       <div class="menu-titulo">Menu</div>
-      <a href="#/painel" class="${secao === "painel" ? "ativo" : ""}">${ico("painel")}Painel</a>
-      <a href="#/clientes" class="${secao === "clientes" ? "ativo" : ""}">${ico("clientes")}Clientes</a>
-      <a href="#/config" class="${secao === "config" ? "ativo" : ""}">${ico("config")}Configurações</a>
+      <a href="#/painel" data-dica="Painel" class="${secao === "painel" ? "ativo" : ""}">${ico("painel")}<span class="txt">Painel</span></a>
+      <a href="#/clientes" data-dica="Clientes" class="${secao === "clientes" ? "ativo" : ""}">${ico("clientes")}<span class="txt">Clientes</span></a>
+      <a href="#/config" data-dica="Configurações" class="${secao === "config" ? "ativo" : ""}">${ico("config")}<span class="txt">Configurações</span></a>
       <div class="rodape"><div class="avatar" aria-hidden="true">${esc(iniciais(eu?.nome))}</div><div class="quem">${esc(eu?.nome)}<span>${esc(eu?.usuario)}</span></div><button type="button" id="sair" aria-label="Sair" title="Sair">${ico("sair")}</button></div>
     </nav>
-    <main class="conteudo" id="principal">${eu?.config?.teste ? `<div class="faixa-teste entra" data-faixa>${ico("info")}<span><strong>Versão de teste.</strong> Os dados são de exemplo e podem ser apagados quando o servidor reinicia. Fique à vontade para cadastrar e testar.</span></div>` : ""}${conteudo}</main></div>`;
+    <main class="conteudo${secao === "painel" ? " conteudo-painel" : ""}" id="principal">${eu?.config?.teste ? `<div class="faixa-teste entra" data-faixa>${ico("info")}<span><strong>Versão de teste.</strong> Os dados são de exemplo e podem ser apagados quando o servidor reinicia. Fique à vontade para cadastrar e testar.</span></div>` : ""}${conteudo}</main></div>`;
   document.getElementById("sair").addEventListener("click", async () => {
     await api("POST", "/api/logout").catch(() => {}); eu = null; telaLogin();
   });
@@ -229,23 +229,89 @@ function kpi(href, tom, icone, rotulo, valor, detalhe = "") {
 }
 function saudacao() { const h = new Date().getHours(); return h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite"; }
 function dataLonga(d) { return new Date(d + "T12:00:00").toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }); }
+// cores por categoria (estados no gráfico de barras segmentado), em ordem fixa
+const CORES_UF = ["#22d3ee", "#4ade80", "#fb923c", "#a78bfa", "#60a5fa", "#f472b6"];
+let mapaBr = null;
+const carregarMapa = () => mapaBr ? Promise.resolve(mapaBr) : fetch("/mapa-br.json").then((r) => r.json()).then((m) => (mapaBr = m));
+const tomCliente = (c) => c.monitor_status === "vermelho" || c.suporte_status === "vencido" ? "critico"
+  : c.monitor_status === "amarelo" || c.suporte_status === "vencendo" ? "atencao" : "ok";
+const variacao = (atual, antes) => {
+  if (!antes) return atual ? `<span class="var sobe">novo</span>` : "";
+  const p = Math.round(((atual - antes) / antes) * 100);
+  return `<span class="var ${p >= 0 ? "sobe" : "desce"}">${p >= 0 ? "▲" : "▼"} ${Math.abs(p)}%</span>`;
+};
+
 async function telaPainel() {
   moldura("painel", ESQUELETO);
-  const d = await api("GET", "/api/painel");
+  const [d, mapa] = await Promise.all([api("GET", "/api/painel"), carregarMapa().catch(() => null)]);
   const t = d.totais;
   const problemas = t.monitor.amarelo + t.monitor.vermelho;
+  const comVenda = t.suportes_ativos + t.suportes_vencidos;
+  const emDia = comVenda ? Math.round(((t.suportes_ativos - t.suportes_vencendo) / comVenda) * 100) : 0;
+
+  // clientes por estado
+  const porUf = {};
+  for (const c of d.mapa) porUf[c.uf] = (porUf[c.uf] || 0) + 1;
+  let ufs = Object.entries(porUf).sort((a, b) => b[1] - a[1]);
+  if (ufs.length > 5) { const outros = ufs.slice(4).reduce((s, x) => s + x[1], 0); ufs = [...ufs.slice(0, 4), ["Outros", outros]]; }
+  const totalMapa = d.mapa.length || 1;
+  let acc = 0;
+  const segs = ufs.map(([uf, n], i) => { const w = (n / totalMapa) * 100; const s = `<rect x="${acc}" y="0" width="${Math.max(0, w - 0.8)}" height="6" rx="3" fill="${CORES_UF[i]}"/>`; acc += w; return s; }).join("");
+
+  const meses = d.vendas_por_mes;
+  const maxMes = Math.max(...meses.map((m) => m.valor), 1);
+  const barras = meses.map((m, i) => {
+    const h = Math.max(6, (m.valor / maxMes) * 64);
+    return `<rect class="mini-barra${i % 2 ? " alt" : ""}" data-b="${i}" x="${i * 14 + 3}" y="${70 - h}" width="6" height="${h}" rx="3"><title>${esc(mesBr(m.mes))}: ${moeda(m.valor)}</title></rect>`;
+  }).join("");
+
   const main = moldura("painel", `
-    <div class="topo entra"><div><span class="sobretitulo">Visão geral</span><h1>${saudacao()}, ${esc(String(eu.nome).split(" ")[0])}</h1><div class="sub">${ico("relogio")} ${dataLonga(d.hoje)}</div></div>
-      <div class="acoes"><a class="btn primario" href="#/clientes/novo">${ico("mais")}Novo cliente</a></div></div>
-    <div class="numeros">
-      ${kpi("#/clientes", "", "clientes", "Clientes ativos", t.clientes)}
-      ${kpi("#/clientes?assinatura=ativa", "", "assinatura", "Assinaturas ativas", t.assinaturas_ativas, `<span data-contar="${t.receita_mensal}" data-formato="moeda">${moeda(0)}</span> por mês`)}
-      ${kpi("", "", "venda", "Vendas no mês", t.vendas_mes_qtd, `<span data-contar="${t.vendas_mes_valor}" data-formato="moeda">${moeda(0)}</span>`)}
-      ${kpi("#/clientes?suporte=ativo", "", "suporte", "Suportes ativos", t.suportes_ativos, "dentro dos dias de suporte")}
-      ${kpi("#/clientes?suporte=vencendo", t.suportes_vencendo ? "atencao largo" : "largo", "relogio", `Vencendo em até ${d.aviso_dias} dias`, t.suportes_vencendo, "precisam de renovação")}
-      ${kpi("#/clientes?suporte=vencido", t.suportes_vencidos ? "critico largo" : "largo", "alerta", "Suportes vencidos", t.suportes_vencidos, "fora do período")}
-      ${kpi("#/clientes?monitor=problema", t.monitor.vermelho ? "critico largo" : problemas ? "atencao largo" : "largo", "sinal", "Sistemas com problema", problemas, `de ${t.monitorados} monitorados`)}
+    <section class="hero">
+      <div class="hero-esq">
+        <div class="entra"><span class="sobretitulo">${saudacao()}, ${esc(String(eu.nome).split(" ")[0])} · ${dataLonga(d.hoje)}</span><h1 class="hero-titulo">Visão geral</h1></div>
+        <div class="entra"><div class="hero-rotulo">Receita mensal recorrente <a class="mini-link" href="#/clientes?assinatura=ativa">detalhes ${ico("seta")}</a></div>
+          <div class="hero-numero" data-contar="${t.receita_mensal}" data-formato="moeda">${moeda(0)}</div>
+          <div class="hero-sub">${t.assinaturas_ativas} ${t.assinaturas_ativas === 1 ? "assinatura ativa" : "assinaturas ativas"} · ${t.clientes} clientes</div></div>
+        <div class="entra"><div class="hero-rotulo">Clientes por estado</div>
+          ${d.mapa.length ? `<svg class="segmentos" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true">${segs}</svg>
+          <ul class="lista-uf">${ufs.map(([uf, n], i) => `<li><span class="ponto-cor c${i}"></span>${esc(uf)}<span class="num">${n}</span><span class="pct">${Math.round((n / totalMapa) * 100)}%</span></li>`).join("")}</ul>`
+          : `<p class="muted pequeno">Preencha cidade e UF dos clientes para vê-los no mapa.</p>`}
+        </div>
+      </div>
+
+      <div class="hero-centro entra">
+        <div class="globo" id="globo">${mapa ? desenharMapa(mapa, d.mapa) : ""}</div>
+        <div class="dica-mapa" id="dica-mapa" role="status"></div>
+        <div class="legenda-mapa"><span><i class="ok"></i>Em dia</span><span><i class="atencao"></i>Atenção</span><span><i class="critico"></i>Vencido ou sem sinal</span></div>
+      </div>
+
+      <div class="hero-dir">
+        <div class="entra"><div class="hero-rotulo forte">Precisa de atenção</div>
+          <a class="destaque-ico" href="#/clientes?suporte=vencendo"><span class="tile roxo">${ico("relogio")}</span><span>Suportes vencendo<strong data-contar="${t.suportes_vencendo}">0</strong><small>em até ${d.aviso_dias} dias</small></span></a>
+          <a class="destaque-ico" href="#/clientes?monitor=problema"><span class="tile ciano">${ico("sinal")}</span><span>Sistemas com problema<strong data-contar="${problemas}">0</strong><small>de ${t.monitorados} monitorados</small></span></a>
+        </div>
+        <div class="entra"><div class="hero-rotulo forte">Vendas</div>
+          <div class="valor-bloco"><span>Neste mês</span><strong data-contar="${t.vendas_mes_valor}" data-formato="moeda">${moeda(0)}</strong>${variacao(t.vendas_mes_valor, t.vendas_mes_anterior_valor)}<small>${t.vendas_mes_qtd} ${t.vendas_mes_qtd === 1 ? "venda" : "vendas"} · mês passado ${moeda(t.vendas_mes_anterior_valor)}</small></div>
+          <div class="valor-bloco"><span>Últimos 12 meses</span><strong data-contar="${t.vendas_12m_valor}" data-formato="moeda">${moeda(0)}</strong><small>${t.vendas_12m_qtd} vendas</small></div>
+        </div>
+      </div>
+    </section>
+
+    <div class="cards-valores">
+      <a class="card-v entra" href="#/clientes?suporte=ativo"><div class="card-topo"><span>Suportes ativos</span><span class="tile ok">${ico("suporte")}</span></div><strong data-contar="${t.suportes_ativos}">0</strong><small>dentro dos ${eu.config.suporte_dias} dias</small></a>
+      <a class="card-v entra${t.suportes_vencendo ? " atencao" : ""}" href="#/clientes?suporte=vencendo"><div class="card-topo"><span>Suportes vencendo</span><span class="tile atencao">${ico("relogio")}</span></div><strong data-contar="${t.suportes_vencendo}">0</strong><small>faltam ${d.aviso_dias} dias ou menos</small></a>
+      <a class="card-v entra${t.suportes_vencidos ? " critico" : ""}" href="#/clientes?suporte=vencido"><div class="card-topo"><span>Suportes vencidos</span><span class="tile critico">${ico("alerta")}</span></div><strong data-contar="${t.suportes_vencidos}">0</strong><small>fora do período de suporte</small></a>
+      <div class="card-v entra card-anel"><svg class="anel" viewBox="0 0 80 80" aria-hidden="true"><circle class="trilho" cx="40" cy="40" r="32"/><circle class="progresso" cx="40" cy="40" r="32" pathLength="100" stroke-dasharray="${emDia} 100"/></svg>
+        <div><span class="card-titulo">Suporte em dia</span><strong><span data-contar="${emDia}">0</span>%</strong><small>${t.suportes_ativos - t.suportes_vencendo} de ${comVenda} clientes com venda</small></div></div>
+      <div class="card-v entra card-barras"><div class="card-topo"><span>Vendas por mês</span><span class="muted pequeno">12 meses</span></div>
+        <svg class="mini-barras" viewBox="0 0 168 72" role="img" aria-label="Valor vendido nos últimos 12 meses">${barras}</svg></div>
+      <div class="card-v entra card-progresso"><div class="card-topo"><span>Situação dos suportes</span></div>
+        ${[["Ativos", t.suportes_ativos - t.suportes_vencendo, "ok"], ["Vencendo", t.suportes_vencendo, "atencao"], ["Vencidos", t.suportes_vencidos, "critico"], ["Sem venda", t.sem_venda, "neutro"]].map(([r, n, c]) => {
+          const tot = comVenda + t.sem_venda || 1;
+          return `<div class="prog"><div class="prog-rot"><span>${r}</span><span class="num">${n}</span></div><svg viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect class="prog-trilho" width="100" height="4" rx="2"/><rect class="prog-barra ${c}" width="${(n / tot) * 100}" height="4" rx="2"/></svg></div>`;
+        }).join("")}</div>
     </div>
+
     <div class="grade-2">
       <section class="cartao entra"><h2><span class="titulo-ico">${ico("relogio")}Suportes vencendo</span></h2>${tabelaSuporte(d.suportes_vencendo, "Nenhum suporte vence nos próximos " + d.aviso_dias + " dias.")}</section>
       <section class="cartao entra"><h2><span class="titulo-ico">${ico("sinal")}Monitoramento dos sistemas</span></h2>${tabelaMonitor(d.monitor)}</section>
@@ -255,6 +321,53 @@ async function telaPainel() {
     <section class="cartao entra" data-mt><h2><span class="titulo-ico">${ico("venda")}Últimas vendas</span></h2>${tabelaUltimasVendas(d.ultimas_vendas)}</section>`);
   graficoBarras(main.querySelector("#grafico-vendas"), d.vendas_por_mes);
   ligarLinhas(main);
+  ligarMapa(main, d.mapa);
+}
+
+// mapa do Brasil em hexágonos dentro de um "globo", com os clientes marcados pela cidade
+function desenharMapa(m, clientes) {
+  const P = m.proj, pad = 34, W = m.largura + pad * 2, H = m.altura + pad * 2;
+  const xy = (lat, lng) => [pad + (lng - P.oeste) * P.cos * P.esc, pad + (P.norte - lat) * P.esc];
+  const ufsComCliente = new Set(clientes.map((c) => c.uf));
+  const r = m.raio * 1.3, hx = [0, 1, 2, 3, 4, 5].map((k) => { const a = (Math.PI / 3) * k + Math.PI / 6; return `${(r * Math.cos(a)).toFixed(2)},${(r * Math.sin(a)).toFixed(2)}`; }).join(" ");
+  // rede de linhas (constelação) ao redor, gerada sempre igual
+  let s = 7; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  const nos = Array.from({ length: 46 }, () => [rnd() * W, rnd() * H]);
+  let rede = "";
+  nos.forEach((a, i) => nos.slice(i + 1).forEach((b) => { const dd = Math.hypot(a[0] - b[0], a[1] - b[1]); if (dd < 120) rede += `<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}"/>`; }));
+  const pts = m.pontos.map(([x, y, uf]) => `<use href="#hx" x="${(x + pad).toFixed(1)}" y="${(y + pad).toFixed(1)}"${ufsComCliente.has(uf) ? ' class="uf-ativa"' : ""}/>`).join("");
+  // clientes na mesma cidade ficam lado a lado
+  const usados = {};
+  const marcas = clientes.map((c, i) => {
+    let [x, y] = xy(c.lat, c.lng);
+    const k = x.toFixed(0) + "," + y.toFixed(0); const n = usados[k] = (usados[k] || 0) + 1;
+    if (n > 1) { const a = n * 2.1; x += Math.cos(a) * 7; y += Math.sin(a) * 7; }
+    return `<a class="marca-cli ${tomCliente(c)}" href="#/clientes/${c.id}" data-i="${i}" aria-label="${esc(c.nome)}, ${esc(c.cidade || "")} ${esc(c.uf)}">
+      <circle class="onda" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5"/><circle class="aura" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="9"/><circle class="nucleo" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.6"/></a>`;
+  }).join("");
+  return `<svg class="mapa-svg" viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}" role="img" aria-label="Mapa do Brasil com ${clientes.length} clientes marcados">
+    <defs><polygon id="hx" points="${hx}"/>
+      <radialGradient id="g-hex" cx="50%" cy="40%" r="65%"><stop offset="0" stop-color="#93c5fd"/><stop offset=".6" stop-color="#6366f1"/><stop offset="1" stop-color="#7c3aed"/></radialGradient></defs>
+    <g class="rede">${rede}</g>
+    <g class="hexes" fill="url(#g-hex)">${pts}</g>
+    <g class="marcas">${marcas}</g></svg>`;
+}
+function ligarMapa(raiz, clientes) {
+  const globo = raiz.querySelector("#globo"), dica = raiz.querySelector("#dica-mapa");
+  if (!globo || !dica) return;
+  const mostrar = (a) => {
+    const c = clientes[a.dataset.i];
+    const gr = globo.parentElement.getBoundingClientRect(), r = a.getBoundingClientRect();
+    dica.innerHTML = `<strong>${esc(c.nome)}</strong><span>${ico("local")}${esc(c.cidade || "")}${c.cidade ? " / " : ""}${esc(c.uf)}${c.preciso ? "" : " (aprox.)"}</span><span class="etqs">${etq(ETQ_SUPORTE, c.suporte_status)}${etq(ETQ_MONITOR, c.monitor_status)}</span>`;
+    dica.style.setProperty("--x", (r.left + r.width / 2 - gr.left) + "px");
+    dica.style.setProperty("--y", (r.top - gr.top) + "px");
+    dica.classList.add("visivel");
+  };
+  const esconder = () => dica.classList.remove("visivel");
+  globo.addEventListener("mouseover", (ev) => { const a = ev.target.closest(".marca-cli"); a ? mostrar(a) : esconder(); });
+  globo.addEventListener("mouseleave", esconder);
+  globo.addEventListener("focusin", (ev) => { const a = ev.target.closest(".marca-cli"); if (a) mostrar(a); });
+  globo.addEventListener("focusout", esconder);
 }
 
 function tabelaSuporte(lista, vazio) {
@@ -740,6 +853,16 @@ function abaMonitor(el, d, recarregar) {
 }
 
 // ------------------------------------------------------------ configurações
+// regras editáveis: [campo, rótulo, unidade, explicação]
+const CAMPOS_REGRAS = [
+  ["suporte_dias", "Dias de suporte", "dias", "Prazo padrão contado da data da venda."],
+  ["aviso_dias", "Aviso de vencimento", "dias", "Marca como “vencendo” quando faltar isso ou menos."],
+  ["hb_amarelo_min", "Sinal atrasado (amarelo)", "min", "Sem sinal do sistema por mais tempo que isso."],
+  ["hb_vermelho_h", "Sem sinal (vermelho)", "horas", "Sem sinal do sistema por mais tempo que isso."],
+  ["backup_max_horas", "Backup atrasado", "horas", "Avisa quando o último backup for mais antigo."],
+  ["disco_min_gb", "Disco quase cheio", "GB", "Avisa quando o espaço livre ficar abaixo disso."],
+];
+const valorRegra = (cfg, nome) => nome === "hb_vermelho_h" ? Math.round(cfg.hb_vermelho_min / 60) : cfg[nome];
 async function telaConfig() {
   moldura("config", ESQUELETO);
   const usuarios = await api("GET", "/api/usuarios");
@@ -753,13 +876,39 @@ async function telaConfig() {
         </tbody></table>
         <div class="acoes" data-mt><button class="btn" id="senha">Trocar minha senha</button></div>
       </section>
-      <section class="cartao entra"><h2><span class="titulo-ico">${ico("config")}Regras em uso</span></h2><dl class="ficha">
-        <dt>Suporte padrão</dt><dd>${cfg.suporte_dias} dias a partir da data da venda</dd>
-        <dt>“Vencendo”</dt><dd>faltam ${cfg.aviso_dias} dias ou menos</dd>
-        <dt>Sinal atrasado</dt><dd>amarelo após ${cfg.hb_amarelo_min} min, vermelho após ${Math.round(cfg.hb_vermelho_min / 60)} h</dd>
-        <dt>Backup atrasado</dt><dd>mais de ${cfg.backup_max_horas} h sem backup</dd>
-      </dl><p class="muted pequeno">Esses valores mudam nas variáveis do servidor (veja o LEIA-ME).</p></section>
+      <section class="cartao entra"><h2><span class="titulo-ico">${ico("config")}Regras de uso</span></h2>
+        <form id="regras" class="form-regras" novalidate>
+          ${CAMPOS_REGRAS.map(([nome, rotulo, unidade, ajuda]) => `<label class="campo-regra"><span class="regra-rot">${esc(rotulo)}<small>${esc(ajuda)}</small></span>
+            <span class="regra-entrada"><input type="number" name="${nome}" min="1" step="1" inputmode="numeric" required value="${valorRegra(cfg, nome)}"><span class="unidade">${esc(unidade)}</span></span></label>`).join("")}
+          <label class="campo-check inteiro"><input type="checkbox" name="aplicar_vendas"> Aplicar o novo prazo de suporte também às vendas já cadastradas com o prazo atual (${cfg.suporte_dias} dias)</label>
+          <div class="erro-form" hidden></div>
+          <div class="acoes"><button type="button" class="btn" id="regras-padrao">Voltar ao padrão</button><button class="btn primario" type="submit">Salvar regras</button></div>
+        </form></section>
     </div>`);
+  const fr = main.querySelector("#regras"), erroR = fr.querySelector(".erro-form");
+  fr.addEventListener("input", () => { erroR.hidden = true; });
+  main.querySelector("#regras-padrao").addEventListener("click", async () => {
+    const { padrao } = await api("GET", "/api/regras");
+    for (const [nome] of CAMPOS_REGRAS) fr.elements[nome].value = valorRegra(padrao, nome);
+    aviso("Valores padrão preenchidos. Clique em Salvar regras para usar.");
+  });
+  fr.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const corpo = { aplicar_vendas: fr.elements.aplicar_vendas.checked };
+    for (const [nome, rotulo] of CAMPOS_REGRAS) {
+      const v = Number(fr.elements[nome].value);
+      if (!Number.isInteger(v) || v < 1) { erroR.hidden = false; erroR.textContent = `Informe um número inteiro em “${rotulo}”.`; fr.elements[nome].focus(); return; }
+      if (nome === "hb_vermelho_h") corpo.hb_vermelho_min = v * 60; else corpo[nome] = v;
+    }
+    const btn = fr.querySelector("[type=submit]"); btn.disabled = true; btn.classList.add("carregando");
+    try {
+      const r = await api("PUT", "/api/regras", corpo);
+      eu = await api("GET", "/api/eu");
+      aviso(r.vendas_atualizadas ? `Regras salvas. ${r.vendas_atualizadas} ${r.vendas_atualizadas === 1 ? "venda passou" : "vendas passaram"} a usar o novo prazo.` : "Regras salvas.");
+      telaConfig();
+    } catch (e) { erroR.hidden = false; erroR.textContent = e.message; }
+    finally { btn.disabled = false; btn.classList.remove("carregando"); }
+  });
   main.querySelector("#novo-usuario").addEventListener("click", () => formulario({
     titulo: "Novo usuário", botao: "Criar usuário", campos: [
       { nome: "nome", rotulo: "Nome", obrigatorio: true },

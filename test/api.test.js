@@ -15,7 +15,7 @@ const DADOS = fs.mkdtempSync(path.join(os.tmpdir(), "gestao-teste-"));
 let proc, cookie = "";
 
 before(async () => {
-  proc = spawn(process.execPath, [path.join(__dirname, "..", "server.js"), "--porta", String(PORTA), "--dados", DADOS], {
+  proc = spawn(process.execPath, [path.join(__dirname, "..", "iniciar-local.js"), "--porta", String(PORTA), "--dados", DADOS], {
     env: { ...process.env, ADMIN_SENHA: "senha-teste-123" }, stdio: "pipe",
   });
   for (let i = 0; i < 50; i++) {

@@ -37,7 +37,7 @@ As tabelas do banco são criadas sozinhas no primeiro acesso. Contratos podem te
 ```bash
 npm install
 npm start                       # http://localhost:8090 (SQLite em ./dados)
-node server.js --redefinir-senha admin
+node iniciar-local.js --redefinir-senha admin
 npm test                        # testes com SQLite
 npm run test:pg                 # mesmos testes com Postgres (PGlite)
 ```
@@ -66,7 +66,7 @@ No computador os dados ficam na pasta `dados/` (banco `gestao.db` e pasta `contr
 - `public/` tela (HTML, CSS e JavaScript puro). `public/vendor/blob-upload.js` é gerado por `npm run vendor:blob`.
 - `api/index.js` função da Vercel; todas as rotas `/api/*` chegam nela (`vercel.json`).
 - `lib/app.js` regras e rotas; `lib/db.js` banco (Postgres ou SQLite); `lib/arquivos.js` contratos (Blob ou pasta).
-- `server.js` servidor para rodar no computador.
+- `iniciar-local.js` servidor para rodar no computador.
 
 ## API de heartbeat (para o Estoque)
 

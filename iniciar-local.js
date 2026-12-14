@@ -3,9 +3,9 @@
 /*
  * Servidor local (no seu computador). Na Vercel quem responde é api/index.js.
  *
- *   node server.js                       # http://localhost:8090
- *   node server.js --porta 9000 --dados ./dados
- *   node server.js --redefinir-senha admin
+ *   node iniciar-local.js                       # http://localhost:8090
+ *   node iniciar-local.js --porta 9000 --dados ./dados
+ *   node iniciar-local.js --redefinir-senha admin
  */
 const http = require("node:http");
 const fs = require("node:fs");

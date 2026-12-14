@@ -90,6 +90,9 @@ const ETQ_MONITOR = {
   verde: ["ok", "Funcionando"], amarelo: ["atencao", "Atenção"], vermelho: ["critico", "Sem sinal"],
   aguardando: ["neutro", "Aguardando 1º sinal"], desligado: ["neutro", "Não monitorado"],
 };
+const FORMAS_PAGAMENTO = { pix: "Pix", boleto: "Boleto", credito: "Cartão de crédito", debito: "Cartão de débito", dinheiro: "Dinheiro", transferencia: "Transferência", outro: "Outro" };
+const pagamentoTexto = (v) => !v.forma_pagamento ? '<span class="muted">—</span>'
+  : esc(FORMAS_PAGAMENTO[v.forma_pagamento] || v.forma_pagamento) + (v.parcelas > 1 ? `<div class="muted pequeno">${v.parcelas}x de ${moeda(v.valor / v.parcelas)}</div>` : v.parcelas === 1 ? '<div class="muted pequeno">à vista</div>' : "");
 const ETQ_ASSIN = { ativa: ["ok", "Ativa"], pausada: ["atencao", "Pausada"], cancelada: ["neutro", "Cancelada"] };
 const etq = (mapa, chave) => { const [cls, txt] = mapa[chave] || ["neutro", chave]; return `<span class="etq ${cls}">${esc(txt)}</span>`; };
 
@@ -115,7 +118,7 @@ async function api(metodo, url, corpo, cabecalhos = {}) {
 
 // ------------------------------------------------------------ formulário em diálogo
 /* campos: [{ nome, rotulo, tipo: text|number|date|textarea|select|checkbox|file, valor, obrigatorio, opcoes:[[valor,texto]], ajuda, inteiro, passo, aceitar }] */
-function formulario({ titulo, campos, botao = "Salvar", enviar }) {
+function formulario({ titulo, campos, botao = "Salvar", enviar, confirmacao }) {
   const dlg = document.createElement("dialog");
   const html = campos.map((c, i) => {
     const id = "f" + i;
@@ -127,7 +130,7 @@ function formulario({ titulo, campos, botao = "Salvar", enviar }) {
     else if (c.tipo === "select") entrada = `<select id="${id}" name="${c.nome}"${req}>${c.opcoes.map(([v, t]) => `<option value="${esc(v)}" ${String(v) === String(c.valor ?? "") ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>`;
     else if (c.tipo === "file") entrada = `<input id="${id}" type="file" name="${c.nome}" accept="${esc(c.aceitar || "")}"${req}>`;
     else entrada = `<input id="${id}" type="${c.tipo || "text"}" name="${c.nome}" value="${esc(c.valor)}"${req}${c.tipo === "number" ? ` step="${c.passo || "any"}" min="0" inputmode="decimal"` : ""}>`;
-    return `<label class="${cls}" for="${id}"><span>${esc(c.rotulo)}${c.obrigatorio ? "" : ' <span class="ajuda">(opcional)</span>'}</span>${entrada}${c.ajuda ? `<span class="ajuda">${esc(c.ajuda)}</span>` : ""}</label>`;
+    return `<label class="${cls}" for="${id}"${c.mostrarSe ? ` data-mostrar-se="${esc(c.mostrarSe[0])}" data-valores="${esc(c.mostrarSe[1].join(","))}"` : ""}><span>${esc(c.rotulo)}${c.obrigatorio ? "" : ' <span class="ajuda">(opcional)</span>'}</span>${entrada}${c.ajuda ? `<span class="ajuda">${esc(c.ajuda)}</span>` : ""}</label>`;
   }).join("");
   dlg.innerHTML = `<form method="dialog" novalidate><h2>${esc(titulo)}</h2><div class="campos">${html}</div>
     <div class="erro-form" hidden></div>
@@ -139,33 +142,45 @@ function formulario({ titulo, campos, botao = "Salvar", enviar }) {
   dlg.addEventListener("close", () => dlg.remove());
   form.addEventListener("submit", async (ev) => {
     ev.preventDefault();
-    const faltando = [...form.querySelectorAll("[required]")].find((el) => el.type === "file" ? !el.files.length : !el.value.trim());
+    const faltando = [...form.querySelectorAll("[required]")].filter((el) => !el.closest("label[hidden]")).find((el) => el.type === "file" ? !el.files.length : !el.value.trim());
     if (faltando) { erroEl.hidden = false; erroEl.textContent = "Preencha os campos obrigatórios."; faltando.focus(); return; }
     const dados = {};
     for (const c of campos) {
       const el = form.elements[c.nome];
+      if (el.closest?.("label[hidden]")) continue;
       dados[c.nome] = c.tipo === "checkbox" ? el.checked : c.tipo === "file" ? el.files[0] : el.value.trim();
     }
+    if (!(await confirmarSalvar(confirmacao || "as alterações"))) return;
     const btn = form.querySelector("[type=submit]"); btn.disabled = true; btn.classList.add("carregando");
     try { await enviar(dados); dlg.close(); }
     catch (e) { erroEl.hidden = false; erroEl.textContent = e.message; }
     finally { btn.disabled = false; btn.classList.remove("carregando"); }
   });
+  // campos que só aparecem conforme outro campo (ex.: parcelas só no crédito ou boleto)
+  const condicionais = () => form.querySelectorAll("[data-mostrar-se]").forEach((l) => {
+    const v = form.elements[l.dataset.mostrarSe]?.value || "";
+    l.hidden = !l.dataset.valores.split(",").includes(v);
+  });
+  form.addEventListener("change", condicionais); condicionais();
   form.addEventListener("input", () => { erroEl.hidden = true; });
   dlg.showModal();
   dlg.querySelector("input:not([type=checkbox]), textarea, select")?.focus();
 }
 
-function confirmar(texto, botao = "Excluir") {
+function confirmar(texto, botao = "Excluir", { detalhe = "Essa ação não pode ser desfeita.", tom = "perigo" } = {}) {
   return new Promise((ok) => {
     const dlg = document.createElement("dialog");
-    dlg.innerHTML = `<form method="dialog"><h2>${esc(texto)}</h2><p class="muted">Essa ação não pode ser desfeita.</p>
-      <div class="acoes"><button class="btn" value="nao">Cancelar</button><button class="btn perigo" value="sim">${esc(botao)}</button></div></form>`;
+    dlg.className = "dlg-confirmar";
+    dlg.innerHTML = `<form method="dialog"><h2>${esc(texto)}</h2><p class="muted">${esc(detalhe)}</p>
+      <div class="acoes"><button class="btn" value="nao">Cancelar</button><button class="btn ${tom}" value="sim">${esc(botao)}</button></div></form>`;
     document.body.append(dlg);
     dlg.addEventListener("close", () => { ok(dlg.returnValue === "sim"); dlg.remove(); });
     dlg.showModal();
+    dlg.querySelector("[value=sim]").focus();
   });
 }
+// pergunta antes de salvar qualquer alteração
+const confirmarSalvar = (oQue = "as alterações") => confirmar(`Salvar ${oQue}?`, "Sim, salvar", { detalhe: "Confira os dados antes de confirmar.", tom: "primario" });
 
 // ------------------------------------------------------------ login e estrutura
 function telaLogin() {
@@ -347,7 +362,6 @@ function desenharMapa(m, clientes) {
       <radialGradient id="g-hex" gradientUnits="userSpaceOnUse" cx="${W * 0.55}" cy="${H * 0.4}" r="${W * 0.7}"><stop offset="0" stop-color="#93c5fd"/><stop offset=".55" stop-color="#6366f1"/><stop offset="1" stop-color="#7c3aed"/></radialGradient></defs>
     <g class="camada"><g class="hexes" fill="url(#g-hex)">${pts}</g>
     <g class="marcas">${marcas}</g></g></svg>
-    <div class="zoom-ctl"><button type="button" data-zoom="1.6" aria-label="Aproximar" title="Aproximar">${ico("mais")}</button><button type="button" data-zoom="0.625" aria-label="Afastar" title="Afastar"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button><button type="button" data-zoom="0" aria-label="Ver o Brasil todo" title="Ver o Brasil todo"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6M21 9V3h-6M3 15v6h6M21 15v6h-6"/></svg></button></div>
     <div class="zoom-dica">Role para dar zoom · arraste para mover</div>`;
 }
 function ligarMapa(raiz, clientes) {
@@ -383,7 +397,7 @@ function ligarMapa(raiz, clientes) {
       // afastamento na tela: ~10 px sem zoom e cresce conforme aproxima
       const pxPorUnidade = (svg.getScreenCTM()?.a || 1) * z;
       for (const g of grupos) {
-        const n = Number(g.dataset.n), dist = (9 + n * 1.5) * (1 + 1.2 * Math.log2(z)) / pxPorUnidade, a = Number(g.dataset.a);
+        const n = Number(g.dataset.n), dist = (13 + n * 2) * (1 + 1.3 * Math.log2(z)) / pxPorUnidade, a = Number(g.dataset.a);
         g.setAttribute("transform", `translate(${(Number(g.dataset.x) + Math.cos(a) * dist).toFixed(2)} ${(Number(g.dataset.y) + Math.sin(a) * dist).toFixed(2)})`);
       }
       caixa.classList.toggle("com-zoom", z > 1.01);
@@ -404,12 +418,7 @@ function ligarMapa(raiz, clientes) {
     esconder();
   }, { passive: false });
   aplicar();
-  caixa.querySelector(".zoom-ctl").addEventListener("click", (ev) => {
-    const b = ev.target.closest("[data-zoom]"); if (!b) return;
-    const f = Number(b.dataset.zoom);
-    if (!f) { z = 1; tx = 0; ty = 0; aplicar(); return; }
-    zoomEm(f, X0 + W / 2, Y0 + H / 2);
-  });
+
   svg.addEventListener("dblclick", (ev) => { if (ev.target.closest(".marca-cli") || !sobreOMapa(...ponto(ev))) return; ev.preventDefault(); const [px, py] = ponto(ev); zoomEm(2, px, py); });
   // arrastar para mover (mouse e dedo)
   let arrasto = null, moveu = false;
@@ -462,9 +471,9 @@ function tabelaMonitor(lista) {
 }
 function tabelaUltimasVendas(lista) {
   if (!lista.length) return `<div class="vazio">${ico("vazio")}<strong>Nenhuma venda registrada.</strong>Registre as vendas na aba “Vendas e suporte” de cada cliente.</div>`;
-  return `<div class="tabela-rolagem"><table><thead><tr><th>Data</th><th>Cliente</th><th>Venda</th><th class="num">Valor</th><th>Suporte até</th><th>Situação</th></tr></thead><tbody>
+  return `<div class="tabela-rolagem"><table><thead><tr><th>Data</th><th>Cliente</th><th>Venda</th><th class="num">Valor</th><th>Pagamento</th><th>Suporte até</th><th>Situação</th></tr></thead><tbody>
     ${lista.map((v) => `<tr class="clicavel" data-link="#/clientes/${v.cliente_id}/vendas"><td>${dataBr(v.data_venda)}</td><td>${esc(v.cliente)}</td><td>${esc(v.descricao)}</td>
-      <td class="num">${moeda(v.valor)}</td><td>${dataBr(v.suporte_fim)}</td><td>${etq(ETQ_SUPORTE, v.suporte_status)}</td></tr>`).join("")}
+      <td class="num">${moeda(v.valor)}</td><td>${pagamentoTexto(v)}</td><td>${dataBr(v.suporte_fim)}</td><td>${etq(ETQ_SUPORTE, v.suporte_status)}</td></tr>`).join("")}
     </tbody></table></div>`;
 }
 function ligarLinhas(raiz) {
@@ -791,13 +800,15 @@ function abaVendas(el, d, recarregar) {
     { nome: "descricao", rotulo: "O que foi vendido", valor: v.descricao, obrigatorio: true, inteiro: true, ajuda: "Ex.: Sistema de Estoque — licença" },
     { nome: "data_venda", rotulo: "Data da venda", tipo: "date", valor: v.data_venda || hojeLocal(), obrigatorio: true },
     { nome: "valor", rotulo: "Valor (R$)", tipo: "number", valor: v.valor ?? "" },
+    { nome: "forma_pagamento", rotulo: "Forma de pagamento", tipo: "select", valor: v.forma_pagamento || "", opcoes: [["", "Não informada"], ...Object.entries(FORMAS_PAGAMENTO)] },
+    { nome: "parcelas", rotulo: "Parcelas", tipo: "number", passo: "1", valor: v.parcelas ?? 1, mostrarSe: ["forma_pagamento", ["credito", "boleto"]], ajuda: "Quantas vezes (1 a 48)." },
     { nome: "suporte_dias", rotulo: "Dias de suporte", tipo: "number", passo: "1", valor: v.suporte_dias ?? eu.config.suporte_dias, ajuda: "O fim do suporte é calculado a partir da data da venda." },
     { nome: "observacoes", rotulo: "Observações", tipo: "textarea", valor: v.observacoes },
   ];
   el.innerHTML = `<section class="cartao entra"><h2><span class="titulo-ico">${ico("venda")}Vendas e suporte</span><button class="btn primario" id="nova">${ico("mais")}Registrar venda</button></h2>
-    ${d.vendas.length ? `<div class="tabela-rolagem"><table><thead><tr><th>Data</th><th>Venda</th><th class="num">Valor</th><th>Suporte</th><th>Fim do suporte</th><th>Situação</th><th></th></tr></thead><tbody>
+    ${d.vendas.length ? `<div class="tabela-rolagem"><table><thead><tr><th>Data</th><th>Venda</th><th class="num">Valor</th><th>Pagamento</th><th>Suporte</th><th>Fim do suporte</th><th>Situação</th><th></th></tr></thead><tbody>
       ${d.vendas.map((v) => `<tr><td>${dataBr(v.data_venda)}</td><td><strong>${esc(v.descricao)}</strong>${v.observacoes ? `<div class="muted pequeno">${esc(v.observacoes)}</div>` : ""}</td>
-        <td class="num">${moeda(v.valor)}</td><td>${v.suporte_dias} dias</td><td>${dataBr(v.suporte_fim)}<div class="muted pequeno">${diasTexto(v.dias_restantes)}</div></td>
+        <td class="num">${moeda(v.valor)}</td><td>${pagamentoTexto(v)}</td><td>${v.suporte_dias} dias</td><td>${dataBr(v.suporte_fim)}<div class="muted pequeno">${diasTexto(v.dias_restantes)}</div></td>
         <td>${etq(ETQ_SUPORTE, v.suporte_status)}</td>
         <td><div class="acoes"><button class="btn pequeno" data-editar="${v.id}">Editar</button><button class="btn pequeno perigo" data-excluir="${v.id}">Excluir</button></div></td></tr>`).join("")}
       </tbody></table></div>` : `<div class="vazio">${ico("vazio")}<strong>Nenhuma venda registrada.</strong>Ao registrar a venda, o sistema calcula sozinho o fim dos ${eu.config.suporte_dias} dias de suporte.</div>`}</section>`;
@@ -927,6 +938,7 @@ function abaMonitor(el, d, recarregar) {
 }
 
 // ------------------------------------------------------------ configurações
+let abaConfig = "sec-usuarios"; // lembra a aba aberta ao recarregar a tela
 // regras editáveis: [campo, rótulo, unidade, explicação]
 const CAMPOS_REGRAS = [
   ["suporte_dias", "Dias de suporte", "dias", "Prazo padrão contado da data da venda."],
@@ -943,10 +955,10 @@ async function telaConfig() {
   const cfg = eu.config;
   const main = moldura("config", `
     <div class="topo entra"><div><span class="sobretitulo">Sistema</span><h1>Configurações</h1></div></div>
-    <nav class="abas-config entra" aria-label="Seções das configurações">
-      <button type="button" data-ir="sec-usuarios" class="ativo">${ico("clientes")}Usuários</button>
-      <button type="button" data-ir="sec-regras">${ico("config")}Regras de uso</button>
-      <button type="button" data-ir="sec-sistema">${ico("info")}Sobre o sistema</button>
+    <nav class="abas-config entra" role="tablist" aria-label="Seções das configurações">
+      <button type="button" role="tab" data-ir="sec-usuarios" class="ativo">${ico("clientes")}Usuários</button>
+      <button type="button" role="tab" data-ir="sec-regras">${ico("config")}Regras de uso</button>
+      <button type="button" role="tab" data-ir="sec-sistema">${ico("info")}Sobre o sistema</button>
     </nav>
     <section class="secao-config entra" id="sec-usuarios">
       <div class="secao-cab"><h2>Usuários</h2><div class="acoes"><button class="btn" id="senha">Trocar minha senha</button><button class="btn primario" id="novo-usuario">${ico("mais")}Novo usuário</button></div></div>
@@ -977,20 +989,13 @@ async function telaConfig() {
     </section>`);
   // atalhos das seções
   const abas = main.querySelector(".abas-config");
-  abas.addEventListener("click", (ev) => {
-    const b = ev.target.closest("[data-ir]"); if (!b) return;
-    main.querySelector("#" + b.dataset.ir).scrollIntoView({ behavior: semMovimento ? "auto" : "smooth", block: "start" });
-  });
-  const secoes = [...main.querySelectorAll(".secao-config")];
-  const marcarAba = () => {
-    const topo = abas.getBoundingClientRect().bottom + 40;
-    let atual = secoes[0];
-    for (const sec of secoes) if (sec.getBoundingClientRect().top <= topo) atual = sec;
-    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) atual = secoes[secoes.length - 1];
-    abas.querySelectorAll("[data-ir]").forEach((b) => b.classList.toggle("ativo", b.dataset.ir === atual.id));
+  const mostrarAba = (id) => {
+    abaConfig = id;
+    main.querySelectorAll(".secao-config").forEach((sec) => { sec.hidden = sec.id !== id; });
+    abas.querySelectorAll("[data-ir]").forEach((b) => { const sim = b.dataset.ir === id; b.classList.toggle("ativo", sim); b.setAttribute("aria-selected", sim); });
   };
-  addEventListener("scroll", marcarAba, { passive: true });
-  addEventListener("hashchange", () => removeEventListener("scroll", marcarAba), { once: true });
+  abas.addEventListener("click", (ev) => { const b = ev.target.closest("[data-ir]"); if (b) mostrarAba(b.dataset.ir); });
+  mostrarAba(abaConfig);
   const fr = main.querySelector("#regras"), erroR = fr.querySelector(".erro-form"), btnEditar = main.querySelector("#regras-editar");
   const modoEdicao = (sim) => {
     fr.classList.toggle("lendo", !sim);
@@ -1018,6 +1023,7 @@ async function telaConfig() {
       if (!Number.isInteger(v) || v < 1) { erroR.hidden = false; erroR.textContent = `Informe um número inteiro em “${rotulo}”.`; fr.elements[nome].focus(); return; }
       if (nome === "hb_vermelho_h") corpo.hb_vermelho_min = v * 60; else corpo[nome] = v;
     }
+    if (!(await confirmarSalvar("as novas regras de uso"))) return;
     const btn = fr.querySelector("[type=submit]"); btn.disabled = true; btn.classList.add("carregando");
     try {
       const r = await api("PUT", "/api/regras", corpo);

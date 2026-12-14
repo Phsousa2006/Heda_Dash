@@ -664,3 +664,11 @@ a.card-v:hover { transform: translateY(-3px); color: var(--texto-2); border-colo
 /* nomes do menu lateral sempre por cima do conteúdo */
 .lateral { z-index: 60; }
 [hidden] { display: none !important; }
+
+/* mapa sem contorno ao clicar (o teclado continua com destaque no ponto do cliente) */
+.mapa-br, .mapa-br * { -webkit-tap-highlight-color: transparent; }
+.mapa-svg, .mapa-svg *, .marca-cli:focus { outline: none; }
+.hero-centro { user-select: none; -webkit-user-select: none; }
+.marca-cli:focus-visible .aura { opacity: .7; }
+/* configurações: uma aba por vez */
+.secao-config { border-bottom: 0; padding-top: 22px; }

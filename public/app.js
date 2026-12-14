@@ -81,13 +81,6 @@ new MutationObserver(() => {
   app.querySelectorAll("[data-contar]:not([data-animado])").forEach((el) => { el.dataset.animado = "1"; contar(el); });
   app.querySelectorAll("[data-b]:not([data-animado])").forEach((el) => { el.dataset.animado = "1"; el.style.setProperty("--i", el.dataset.b); });
 }).observe(app, { childList: true, subtree: true });
-app.addEventListener("mousemove", (ev) => {
-  const n = ev.target.closest?.(".numero");
-  if (!n) return;
-  const r = n.getBoundingClientRect();
-  n.style.setProperty("--mx", ev.clientX - r.left + "px");
-  n.style.setProperty("--my", ev.clientY - r.top + "px");
-});
 
 const ETQ_SUPORTE = {
   ativo: ["ok", "Suporte ativo"], vencendo: ["atencao", "Vencendo"], vencido: ["critico", "Vencido"], sem_venda: ["neutro", "Sem venda"],
@@ -280,7 +273,7 @@ async function telaPainel() {
       </div>
 
       <div class="hero-centro entra">
-        <div class="globo" id="globo">${mapa ? desenharMapa(mapa, d.mapa) : ""}</div>
+        <div class="mapa-br" id="globo">${mapa ? desenharMapa(mapa, d.mapa) : ""}</div>
         <div class="dica-mapa" id="dica-mapa" role="status"></div>
         <div class="legenda-mapa"><span><i class="ok"></i>Em dia</span><span><i class="atencao"></i>Atenção</span><span><i class="critico"></i>Vencido ou sem sinal</span></div>
       </div>
@@ -326,15 +319,10 @@ async function telaPainel() {
 
 // mapa do Brasil em hexágonos dentro de um "globo", com os clientes marcados pela cidade
 function desenharMapa(m, clientes) {
-  const P = m.proj, pad = 34, W = m.largura + pad * 2, H = m.altura + pad * 2;
+  const P = m.proj, pad = 0, W = m.largura + pad * 2, H = m.altura + pad * 2;
   const xy = (lat, lng) => [pad + (lng - P.oeste) * P.cos * P.esc, pad + (P.norte - lat) * P.esc];
   const ufsComCliente = new Set(clientes.map((c) => c.uf));
-  const r = m.raio * 1.3, hx = [0, 1, 2, 3, 4, 5].map((k) => { const a = (Math.PI / 3) * k + Math.PI / 6; return `${(r * Math.cos(a)).toFixed(2)},${(r * Math.sin(a)).toFixed(2)}`; }).join(" ");
-  // rede de linhas (constelação) ao redor, gerada sempre igual
-  let s = 7; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-  const nos = Array.from({ length: 46 }, () => [rnd() * W, rnd() * H]);
-  let rede = "";
-  nos.forEach((a, i) => nos.slice(i + 1).forEach((b) => { const dd = Math.hypot(a[0] - b[0], a[1] - b[1]); if (dd < 120) rede += `<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}"/>`; }));
+  const r = m.raio * 1.18, hx = [0, 1, 2, 3, 4, 5].map((k) => { const a = (Math.PI / 3) * k + Math.PI / 6; return `${(r * Math.cos(a)).toFixed(2)},${(r * Math.sin(a)).toFixed(2)}`; }).join(" ");
   const pts = m.pontos.map(([x, y, uf]) => `<use href="#hx" x="${(x + pad).toFixed(1)}" y="${(y + pad).toFixed(1)}"${ufsComCliente.has(uf) ? ' class="uf-ativa"' : ""}/>`).join("");
   // clientes na mesma cidade ficam lado a lado
   const usados = {};
@@ -348,7 +336,6 @@ function desenharMapa(m, clientes) {
   return `<svg class="mapa-svg" viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}" role="img" aria-label="Mapa do Brasil com ${clientes.length} clientes marcados">
     <defs><polygon id="hx" points="${hx}"/>
       <radialGradient id="g-hex" cx="50%" cy="40%" r="65%"><stop offset="0" stop-color="#93c5fd"/><stop offset=".6" stop-color="#6366f1"/><stop offset="1" stop-color="#7c3aed"/></radialGradient></defs>
-    <g class="rede">${rede}</g>
     <g class="hexes" fill="url(#g-hex)">${pts}</g>
     <g class="marcas">${marcas}</g></svg>`;
 }

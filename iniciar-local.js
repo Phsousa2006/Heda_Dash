@@ -19,7 +19,7 @@ const PORTA = Number(arg("--porta", process.env.PORT || 8090));
 const app = require("./lib/app");
 const PUBLICO = path.join(__dirname, "public");
 const CSP = "default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; connect-src 'self' https://vercel.com https://*.blob.vercel-storage.com; frame-src 'self' blob:; object-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'";
-const TIPOS = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon" };
+const TIPOS = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".woff2": "font/woff2" };
 
 function estatico(req, res, caminhoUrl) {
   let rel = decodeURIComponent(caminhoUrl);

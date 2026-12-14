@@ -30,6 +30,61 @@ function diasTexto(n) {
   return `faltam ${n} ${n === 1 ? "dia" : "dias"}`;
 }
 
+
+// ------------------------------------------------------------ ícones (traço, estilo Lucide)
+const ICONES = {
+  painel: '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
+  clientes: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  config: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+  sair: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>',
+  mais: '<path d="M12 5v14M5 12h14"/>',
+  busca: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  contrato: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/>',
+  venda: '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/>',
+  suporte: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>',
+  relogio: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+  alerta: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/>',
+  sinal: '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>',
+  assinatura: '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
+  grafico: '<path d="M3 3v18h18"/><path d="M7 16V11M12 16V7M17 16v-3"/>',
+  conversa: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+  usuario: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+  info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
+  chave: '<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/>',
+  vazio: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
+};
+const ico = (n) => `<svg class="icone" viewBox="0 0 24 24" aria-hidden="true">${ICONES[n] || ""}</svg>`;
+const iniciais = (nome) => String(nome || "?").trim().split(/\s+/).filter((p) => p.length > 2 || /^[A-ZÀ-Ú]/.test(p)).slice(0, 2).map((p) => p[0]).join("").toUpperCase() || "?";
+const ESQUELETO = `<div class="esqueleto-tela"><div class="linha-kpi"><div class="esqueleto"></div><div class="esqueleto"></div><div class="esqueleto"></div><div class="esqueleto"></div></div><div class="esqueleto bloco"></div></div>`;
+
+// ------------------------------------------------------------ efeitos: entrada em cascata, contadores e brilho
+const semMovimento = matchMedia("(prefers-reduced-motion: reduce)").matches;
+function contar(el) {
+  const alvo = Number(el.dataset.contar), moedaFmt = el.dataset.formato === "moeda";
+  const fmt = (v) => moedaFmt ? moeda(v) : Math.round(v).toLocaleString("pt-BR");
+  if (semMovimento || !alvo) { el.textContent = fmt(alvo); return; }
+  const ini = performance.now(), dur = 900;
+  const passo = (t) => {
+    const k = Math.min(1, (t - ini) / dur), e = 1 - Math.pow(1 - k, 3);
+    el.textContent = fmt(alvo * e);
+    if (k < 1) requestAnimationFrame(passo);
+  };
+  requestAnimationFrame(passo);
+}
+new MutationObserver(() => {
+  let i = 0;
+  app.querySelectorAll(".entra:not([data-animado])").forEach((el) => { el.dataset.animado = "1"; el.style.setProperty("--i", i++); });
+  app.querySelectorAll("[data-contar]:not([data-animado])").forEach((el) => { el.dataset.animado = "1"; contar(el); });
+  app.querySelectorAll("[data-b]:not([data-animado])").forEach((el) => { el.dataset.animado = "1"; el.style.setProperty("--i", el.dataset.b); });
+}).observe(app, { childList: true, subtree: true });
+app.addEventListener("mousemove", (ev) => {
+  const n = ev.target.closest?.(".numero");
+  if (!n) return;
+  const r = n.getBoundingClientRect();
+  n.style.setProperty("--mx", ev.clientX - r.left + "px");
+  n.style.setProperty("--my", ev.clientY - r.top + "px");
+});
+
 const ETQ_SUPORTE = {
   ativo: ["ok", "Suporte ativo"], vencendo: ["atencao", "Vencendo"], vencido: ["critico", "Vencido"], sem_venda: ["neutro", "Sem venda"],
 };
@@ -93,10 +148,10 @@ function formulario({ titulo, campos, botao = "Salvar", enviar }) {
       const el = form.elements[c.nome];
       dados[c.nome] = c.tipo === "checkbox" ? el.checked : c.tipo === "file" ? el.files[0] : el.value.trim();
     }
-    const btn = form.querySelector("[type=submit]"); btn.disabled = true;
+    const btn = form.querySelector("[type=submit]"); btn.disabled = true; btn.classList.add("carregando");
     try { await enviar(dados); dlg.close(); }
     catch (e) { erroEl.hidden = false; erroEl.textContent = e.message; }
-    finally { btn.disabled = false; }
+    finally { btn.disabled = false; btn.classList.remove("carregando"); }
   });
   form.addEventListener("input", () => { erroEl.hidden = true; });
   dlg.showModal();
@@ -116,8 +171,9 @@ function confirmar(texto, botao = "Excluir") {
 
 // ------------------------------------------------------------ login e estrutura
 function telaLogin() {
-  app.innerHTML = `<div class="login"><form class="cartao" id="form-login">
-    <div class="marca"><img src="/icone.svg" alt="" width="28" height="28"> Gestão de Clientes</div>
+  app.innerHTML = `<div class="login"><div class="orbe um"></div><div class="orbe dois"></div><div class="grade-fundo"></div><form id="form-login">
+    <div class="marca"><img src="/icone.svg" alt="" width="42" height="42"><span>Gestão de Clientes<small>Heda · painel interno</small></span></div>
+    <p class="boas-vindas">Entre para acompanhar clientes, contratos e suporte.</p>
     <label class="campo">Usuário<input name="usuario" autocomplete="username" required></label>
     <label class="campo">Senha<input name="senha" type="password" autocomplete="current-password" required></label>
     <div class="erro-form" hidden></div>
@@ -128,7 +184,7 @@ function telaLogin() {
     if (!s.teste) return;
     const d = document.getElementById("dica-teste");
     d.hidden = false;
-    d.innerHTML = `<strong>Versão de teste.</strong> Entre com o usuário <code>${esc(s.teste.usuario)}</code> e a senha <code>${esc(s.teste.senha)}</code>.`;
+    d.innerHTML = `${ico("info")}<span><strong>Versão de teste.</strong> Entre com o usuário <code>${esc(s.teste.usuario)}</code> e a senha <code>${esc(s.teste.senha)}</code>.</span>`;
   }).catch(() => {});
   f.usuario.focus();
   f.addEventListener("submit", async (ev) => {
@@ -146,13 +202,14 @@ function telaLogin() {
 function moldura(secao, conteudo) {
   app.innerHTML = `<div class="layout">
     <nav class="lateral" aria-label="Menu">
-      <div class="marca"><img src="/icone.svg" alt="" width="28" height="28"> Gestão de Clientes</div>
-      <a href="#/painel" class="${secao === "painel" ? "ativo" : ""}">Painel</a>
-      <a href="#/clientes" class="${secao === "clientes" ? "ativo" : ""}">Clientes</a>
-      <a href="#/config" class="${secao === "config" ? "ativo" : ""}">Configurações</a>
-      <div class="rodape"><div>${esc(eu?.nome)}</div><button type="button" id="sair">Sair</button></div>
+      <div class="marca"><img src="/icone.svg" alt="" width="34" height="34"><span>Gestão de Clientes<small>Heda · painel interno</small></span></div>
+      <div class="menu-titulo">Menu</div>
+      <a href="#/painel" class="${secao === "painel" ? "ativo" : ""}">${ico("painel")}Painel</a>
+      <a href="#/clientes" class="${secao === "clientes" ? "ativo" : ""}">${ico("clientes")}Clientes</a>
+      <a href="#/config" class="${secao === "config" ? "ativo" : ""}">${ico("config")}Configurações</a>
+      <div class="rodape"><div class="avatar" aria-hidden="true">${esc(iniciais(eu?.nome))}</div><div class="quem">${esc(eu?.nome)}<span>${esc(eu?.usuario)}</span></div><button type="button" id="sair" aria-label="Sair" title="Sair">${ico("sair")}</button></div>
     </nav>
-    <main class="conteudo" id="principal">${eu?.config?.teste ? `<div class="faixa-teste" data-faixa><strong>Versão de teste.</strong> Os dados são de exemplo e podem ser apagados quando o servidor reinicia. Fique à vontade para cadastrar e testar.</div>` : ""}${conteudo}</main></div>`;
+    <main class="conteudo" id="principal">${eu?.config?.teste ? `<div class="faixa-teste entra" data-faixa>${ico("info")}<span><strong>Versão de teste.</strong> Os dados são de exemplo e podem ser apagados quando o servidor reinicia. Fique à vontade para cadastrar e testar.</span></div>` : ""}${conteudo}</main></div>`;
   document.getElementById("sair").addEventListener("click", async () => {
     await api("POST", "/api/logout").catch(() => {}); eu = null; telaLogin();
   });
@@ -160,43 +217,51 @@ function moldura(secao, conteudo) {
 }
 
 // ------------------------------------------------------------ painel
+
+function kpi(href, tom, icone, rotulo, valor, detalhe = "") {
+  const tag = href ? "a" : "div";
+  return `<${tag} class="numero entra ${tom}"${href ? ` href="${href}"` : ""}><div class="rotulo">${esc(rotulo)}<span class="bolha">${ico(icone)}</span></div>
+    <div class="valor" data-contar="${valor}">0</div>${detalhe ? `<div class="detalhe">${detalhe}</div>` : ""}</${tag}>`;
+}
+function saudacao() { const h = new Date().getHours(); return h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite"; }
+function dataLonga(d) { return new Date(d + "T12:00:00").toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }); }
 async function telaPainel() {
-  moldura("painel", `<p class="muted">Carregando…</p>`);
+  moldura("painel", ESQUELETO);
   const d = await api("GET", "/api/painel");
   const t = d.totais;
   const problemas = t.monitor.amarelo + t.monitor.vermelho;
   const main = moldura("painel", `
-    <div class="topo"><div><h1>Painel</h1><div class="sub">Hoje, ${dataBr(d.hoje)}</div></div>
-      <div class="acoes"><a class="btn primario" href="#/clientes/novo">Novo cliente</a></div></div>
+    <div class="topo entra"><div><span class="sobretitulo">Visão geral</span><h1>${saudacao()}, ${esc(String(eu.nome).split(" ")[0])}</h1><div class="sub">${ico("relogio")} ${dataLonga(d.hoje)}</div></div>
+      <div class="acoes"><a class="btn primario" href="#/clientes/novo">${ico("mais")}Novo cliente</a></div></div>
     <div class="numeros">
-      <a class="numero" href="#/clientes"><div class="rotulo">Clientes ativos</div><div class="valor">${t.clientes}</div></a>
-      <a class="numero" href="#/clientes?assinatura=ativa"><div class="rotulo">Assinaturas ativas</div><div class="valor">${t.assinaturas_ativas}</div><div class="detalhe">${moeda(t.receita_mensal)} por mês</div></a>
-      <div class="numero"><div class="rotulo">Vendas no mês</div><div class="valor">${t.vendas_mes_qtd}</div><div class="detalhe">${moeda(t.vendas_mes_valor)}</div></div>
-      <a class="numero" href="#/clientes?suporte=ativo"><div class="rotulo">Suportes ativos</div><div class="valor">${t.suportes_ativos}</div><div class="detalhe">dentro dos dias de suporte</div></a>
-      <a class="numero ${t.suportes_vencendo ? "atencao" : ""}" href="#/clientes?suporte=vencendo"><div class="rotulo">Vencendo em até ${d.aviso_dias} dias</div><div class="valor">${t.suportes_vencendo}</div></a>
-      <a class="numero ${t.suportes_vencidos ? "critico" : ""}" href="#/clientes?suporte=vencido"><div class="rotulo">Suportes vencidos</div><div class="valor">${t.suportes_vencidos}</div></a>
-      <a class="numero ${t.monitor.vermelho ? "critico" : problemas ? "atencao" : ""}" href="#/clientes?monitor=problema"><div class="rotulo">Sistemas com problema</div><div class="valor">${problemas}</div><div class="detalhe">de ${t.monitorados} monitorados</div></a>
+      ${kpi("#/clientes", "", "clientes", "Clientes ativos", t.clientes)}
+      ${kpi("#/clientes?assinatura=ativa", "", "assinatura", "Assinaturas ativas", t.assinaturas_ativas, `<span data-contar="${t.receita_mensal}" data-formato="moeda">${moeda(0)}</span> por mês`)}
+      ${kpi("", "", "venda", "Vendas no mês", t.vendas_mes_qtd, `<span data-contar="${t.vendas_mes_valor}" data-formato="moeda">${moeda(0)}</span>`)}
+      ${kpi("#/clientes?suporte=ativo", "", "suporte", "Suportes ativos", t.suportes_ativos, "dentro dos dias de suporte")}
+      ${kpi("#/clientes?suporte=vencendo", t.suportes_vencendo ? "atencao largo" : "largo", "relogio", `Vencendo em até ${d.aviso_dias} dias`, t.suportes_vencendo, "precisam de renovação")}
+      ${kpi("#/clientes?suporte=vencido", t.suportes_vencidos ? "critico largo" : "largo", "alerta", "Suportes vencidos", t.suportes_vencidos, "fora do período")}
+      ${kpi("#/clientes?monitor=problema", t.monitor.vermelho ? "critico largo" : problemas ? "atencao largo" : "largo", "sinal", "Sistemas com problema", problemas, `de ${t.monitorados} monitorados`)}
     </div>
     <div class="grade-2">
-      <section class="cartao"><h2>Suportes vencendo</h2>${tabelaSuporte(d.suportes_vencendo, "Nenhum suporte vence nos próximos " + d.aviso_dias + " dias.")}</section>
-      <section class="cartao"><h2>Monitoramento dos sistemas</h2>${tabelaMonitor(d.monitor)}</section>
-      <section class="cartao"><h2>Vendas por mês <span class="muted pequeno">últimos 12 meses</span></h2><div id="grafico-vendas"></div></section>
-      <section class="cartao"><h2>Suportes vencidos</h2>${tabelaSuporte(d.suportes_vencidos.slice(0, 10), "Nenhum suporte vencido.")}</section>
+      <section class="cartao entra"><h2><span class="titulo-ico">${ico("relogio")}Suportes vencendo</span></h2>${tabelaSuporte(d.suportes_vencendo, "Nenhum suporte vence nos próximos " + d.aviso_dias + " dias.")}</section>
+      <section class="cartao entra"><h2><span class="titulo-ico">${ico("sinal")}Monitoramento dos sistemas</span></h2>${tabelaMonitor(d.monitor)}</section>
+      <section class="cartao entra"><h2><span class="titulo-ico">${ico("grafico")}Vendas por mês</span><span class="muted pequeno">últimos 12 meses</span></h2><div id="grafico-vendas"></div></section>
+      <section class="cartao entra"><h2><span class="titulo-ico">${ico("alerta")}Suportes vencidos</span></h2>${tabelaSuporte(d.suportes_vencidos.slice(0, 10), "Nenhum suporte vencido.")}</section>
     </div>
-    <section class="cartao" data-mt><h2>Últimas vendas</h2>${tabelaUltimasVendas(d.ultimas_vendas)}</section>`);
+    <section class="cartao entra" data-mt><h2><span class="titulo-ico">${ico("venda")}Últimas vendas</span></h2>${tabelaUltimasVendas(d.ultimas_vendas)}</section>`);
   graficoBarras(main.querySelector("#grafico-vendas"), d.vendas_por_mes);
   ligarLinhas(main);
 }
 
 function tabelaSuporte(lista, vazio) {
-  if (!lista.length) return `<div class="vazio">${esc(vazio)}</div>`;
+  if (!lista.length) return `<div class="vazio">${ico("vazio")}${esc(vazio)}</div>`;
   return `<div class="tabela-rolagem"><table><thead><tr><th>Cliente</th><th>Fim do suporte</th><th>Situação</th></tr></thead><tbody>
     ${lista.map((c) => `<tr class="clicavel" data-link="#/clientes/${c.id}/vendas"><td><a href="#/clientes/${c.id}/vendas">${esc(c.nome)}</a><div class="muted pequeno">${esc(c.telefone || c.cidade || "")}</div></td>
       <td>${dataBr(c.suporte_fim)}<div class="muted pequeno">${diasTexto(c.dias_restantes)}</div></td><td>${etq(ETQ_SUPORTE, c.suporte_status)}</td></tr>`).join("")}
     </tbody></table></div>`;
 }
 function tabelaMonitor(lista) {
-  if (!lista.length) return `<div class="vazio"><strong>Nenhum sistema monitorado ainda.</strong>Abra um cliente, vá na aba Monitoramento e gere a chave do sistema dele.</div>`;
+  if (!lista.length) return `<div class="vazio">${ico("vazio")}<strong>Nenhum sistema monitorado ainda.</strong>Abra um cliente, vá na aba Monitoramento e gere a chave do sistema dele.</div>`;
   return `<div class="tabela-rolagem"><table><thead><tr><th>Cliente</th><th>Último sinal</th><th>Situação</th></tr></thead><tbody>
     ${lista.map((c) => `<tr class="clicavel" data-link="#/clientes/${c.id}/monitoramento"><td><a href="#/clientes/${c.id}/monitoramento">${esc(c.nome)}</a>
       ${c.alertas.length ? `<ul class="alertas">${c.alertas.map((a) => `<li>${esc(a)}</li>`).join("")}</ul>` : ""}</td>
@@ -205,7 +270,7 @@ function tabelaMonitor(lista) {
     </tbody></table></div>`;
 }
 function tabelaUltimasVendas(lista) {
-  if (!lista.length) return `<div class="vazio"><strong>Nenhuma venda registrada.</strong>Registre as vendas na aba “Vendas e suporte” de cada cliente.</div>`;
+  if (!lista.length) return `<div class="vazio">${ico("vazio")}<strong>Nenhuma venda registrada.</strong>Registre as vendas na aba “Vendas e suporte” de cada cliente.</div>`;
   return `<div class="tabela-rolagem"><table><thead><tr><th>Data</th><th>Cliente</th><th>Venda</th><th class="num">Valor</th><th>Suporte até</th><th>Situação</th></tr></thead><tbody>
     ${lista.map((v) => `<tr class="clicavel" data-link="#/clientes/${v.cliente_id}/vendas"><td>${dataBr(v.data_venda)}</td><td>${esc(v.cliente)}</td><td>${esc(v.descricao)}</td>
       <td class="num">${moeda(v.valor)}</td><td>${dataBr(v.suporte_fim)}</td><td>${etq(ETQ_SUPORTE, v.suporte_status)}</td></tr>`).join("")}
@@ -222,7 +287,7 @@ function ligarLinhas(raiz) {
 function graficoBarras(el, dados) {
   const L = 560, A = 220, mE = 56, mD = 8, mT = 22, mB = 26;
   const max = Math.max(...dados.map((d) => d.valor), 0);
-  if (!max) { el.innerHTML = `<div class="vazio">Ainda não há vendas nos últimos 12 meses.</div>`; return; }
+  if (!max) { el.innerHTML = `<div class="vazio">${ico("vazio")}Ainda não há vendas nos últimos 12 meses.</div>`; return; }
   const passo = escalaPasso(max);
   const topo = Math.ceil(max / passo) * passo;
   const larg = (L - mE - mD) / dados.length;
@@ -241,11 +306,11 @@ function graficoBarras(el, dados) {
     // barra com topo arredondado e base reta
     const caminho = h > 0 ? `M${x},${y(0)} V${y(0) - h + r} Q${x},${y(0) - h} ${x + r},${y(0) - h} H${x + bw - r} Q${x + bw},${y(0) - h} ${x + bw},${y(0) - h + r} V${y(0)} Z` : "";
     svg += `<rect class="alvo" data-i="${i}" x="${mE + i * larg}" y="${mT}" width="${larg}" height="${A - mT - mB}" fill="transparent"/>`;
-    svg += caminho ? `<path class="barra" d="${caminho}"/>` : "";
+    svg += caminho ? `<path class="barra" data-b="${i}" d="${caminho}"/>` : "";
     svg += `<text class="eixo" x="${x + bw / 2}" y="${A - 8}" text-anchor="middle">${esc(mesBr(d.mes))}</text>`;
     if (i === maiorI || (i === dados.length - 1 && Math.abs(i - maiorI) > 1)) svg += `<text class="rotulo-barra" x="${x + bw / 2}" y="${y(d.valor) - 6}" text-anchor="middle">${esc(moedaCurta(d.valor))}</text>`;
   });
-  el.innerHTML = `<div class="grafico"><svg viewBox="0 0 ${L} ${A}" role="img" aria-label="Valor vendido por mês nos últimos 12 meses">${svg}</svg><div class="dica"></div></div>
+  el.innerHTML = `<div class="grafico"><svg viewBox="0 0 ${L} ${A}" role="img" aria-label="Valor vendido por mês nos últimos 12 meses"><defs><linearGradient id="gradiente-barra" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#60a5fa"/><stop offset="1" stop-color="#1d4ed8"/></linearGradient></defs>${svg}</svg><div class="dica"></div></div>
     <details class="tabela-dados"><summary>Ver em tabela</summary><table><thead><tr><th>Mês</th><th class="num">Vendas</th><th class="num">Valor</th></tr></thead><tbody>
     ${dados.map((d) => `<tr><td>${esc(mesBr(d.mes))}</td><td class="num">${d.quantidade}</td><td class="num">${moeda(d.valor)}</td></tr>`).join("")}</tbody></table></details>`;
   const caixa = el.querySelector(".grafico"), dica = el.querySelector(".dica"), svgEl = el.querySelector("svg");
@@ -271,14 +336,14 @@ function escalaPasso(max) {
 
 // ------------------------------------------------------------ lista de clientes
 async function telaClientes(filtros) {
-  moldura("clientes", `<p class="muted">Carregando…</p>`);
+  moldura("clientes", ESQUELETO);
   const clientes = await api("GET", "/api/clientes");
   const main = moldura("clientes", `
-    <div class="topo"><div><h1>Clientes</h1><div class="sub">${clientes.length} ${clientes.length === 1 ? "cliente cadastrado" : "clientes cadastrados"}</div></div>
-      <button class="btn primario" id="novo">Novo cliente</button></div>
-    <section class="cartao">
+    <div class="topo entra"><div><span class="sobretitulo">Carteira</span><h1>Clientes</h1><div class="sub">${clientes.length} ${clientes.length === 1 ? "cliente cadastrado" : "clientes cadastrados"}</div></div>
+      <button class="btn primario" id="novo">${ico("mais")}Novo cliente</button></div>
+    <section class="cartao entra">
       <div class="filtros">
-        <input type="search" id="busca" placeholder="Buscar por nome, CNPJ/CPF, cidade ou telefone" aria-label="Buscar cliente" value="${esc(filtros.get("q") || "")}">
+        <div class="busca">${ico("busca")}<input type="search" id="busca" placeholder="Buscar por nome, CNPJ/CPF, cidade ou telefone" aria-label="Buscar cliente" value="${esc(filtros.get("q") || "")}"></div>
         <select id="f-suporte" aria-label="Filtrar por suporte">
           ${[["", "Todos os suportes"], ["ativo", "Suporte ativo"], ["vencendo", "Vencendo"], ["vencido", "Vencido"], ["sem_venda", "Sem venda"]].map(([v, t]) => `<option value="${v}" ${filtros.get("suporte") === v ? "selected" : ""}>${t}</option>`).join("")}
         </select>
@@ -303,10 +368,10 @@ async function telaClientes(filtros) {
       (!sup || (sup === "ativo" ? ["ativo", "vencendo"].includes(c.suporte_status) : c.suporte_status === sup)) &&
       (!mon || (mon === "problema" ? ["amarelo", "vermelho"].includes(c.monitor_status) : c.monitor_status === mon)) &&
       (!ass || (ass === "ativa" ? c.assinaturas_ativas > 0 : c.assinaturas_ativas === 0)));
-    if (!clientes.length) { lista.innerHTML = `<div class="vazio"><strong>Nenhum cliente cadastrado.</strong>Comece cadastrando o primeiro cliente no botão “Novo cliente”.</div>`; return; }
-    if (!vis.length) { lista.innerHTML = `<div class="vazio"><strong>Nenhum cliente com esses filtros.</strong><button class="btn pequeno" id="limpar">Limpar filtros</button></div>`; lista.querySelector("#limpar").onclick = () => (location.hash = "#/clientes"); return; }
+    if (!clientes.length) { lista.innerHTML = `<div class="vazio">${ico("vazio")}<strong>Nenhum cliente cadastrado.</strong>Comece cadastrando o primeiro cliente no botão “Novo cliente”.</div>`; return; }
+    if (!vis.length) { lista.innerHTML = `<div class="vazio">${ico("vazio")}<strong>Nenhum cliente com esses filtros.</strong><button class="btn pequeno" id="limpar">Limpar filtros</button></div>`; lista.querySelector("#limpar").onclick = () => (location.hash = "#/clientes"); return; }
     lista.innerHTML = `<div class="tabela-rolagem"><table><thead><tr><th>Cliente</th><th>Cidade</th><th>Suporte</th><th>Assinatura</th><th>Sistema</th></tr></thead><tbody>
-      ${vis.map((c) => `<tr class="clicavel" data-link="#/clientes/${c.id}"><td><a href="#/clientes/${c.id}">${esc(c.nome)}</a>${c.ativo ? "" : ' <span class="etq neutro">Inativo</span>'}<div class="muted pequeno">${esc(c.documento || c.telefone || "")}</div></td>
+      ${vis.map((c) => `<tr class="clicavel" data-link="#/clientes/${c.id}"><td><div class="cabecalho-cliente linha"><div class="avatar" aria-hidden="true">${esc(iniciais(c.nome))}</div><div><a href="#/clientes/${c.id}">${esc(c.nome)}</a>${c.ativo ? "" : ' <span class="etq neutro">Inativo</span>'}<div class="muted pequeno">${esc(c.documento || c.telefone || "")}</div></div></div></td>
         <td>${esc([c.cidade, c.uf].filter(Boolean).join(" / ") || "—")}</td>
         <td>${etq(ETQ_SUPORTE, c.suporte_status)}${c.suporte_fim ? `<div class="muted pequeno">até ${dataBr(c.suporte_fim)}</div>` : ""}</td>
         <td>${c.assinaturas_ativas ? `${etq(ETQ_ASSIN, "ativa")}<div class="muted pequeno">${moeda(c.mensalidade)}/mês</div>` : '<span class="muted">—</span>'}</td>
@@ -341,17 +406,17 @@ function novoCliente() {
 const ABAS = [["resumo", "Resumo"], ["contratos", "Contratos"], ["vendas", "Vendas e suporte"], ["assinaturas", "Assinaturas"], ["atendimentos", "Atendimentos"], ["monitoramento", "Monitoramento"]];
 
 async function telaCliente(id, aba = "resumo") {
-  moldura("clientes", `<p class="muted">Carregando…</p>`);
+  moldura("clientes", ESQUELETO);
   const d = await api("GET", `/api/clientes/${id}`);
   const c = d.cliente;
   const contagem = { contratos: d.contratos.length, vendas: d.vendas.length, assinaturas: d.assinaturas.length, atendimentos: d.atendimentos.length };
   const main = moldura("clientes", `
-    <a class="voltar" href="#/clientes">← Clientes</a>
-    <div class="topo"><div><h1>${esc(c.nome)}</h1>
+    <a class="voltar entra" href="#/clientes">← Clientes</a>
+    <div class="topo entra"><div class="cabecalho-cliente"><div class="avatar" aria-hidden="true">${esc(iniciais(c.nome))}</div><div><h1>${esc(c.nome)}</h1>
       <div class="sub acoes">${etq(ETQ_SUPORTE, c.suporte_status)}${c.suporte_fim ? `<span class="pequeno">suporte até ${dataBr(c.suporte_fim)} · ${diasTexto(c.dias_restantes)}</span>` : ""}
-        ${etq(ETQ_MONITOR, c.monitor_status)}${c.ativo ? "" : '<span class="etq neutro">Inativo</span>'}</div></div>
+        ${etq(ETQ_MONITOR, c.monitor_status)}${c.ativo ? "" : '<span class="etq neutro">Inativo</span>'}</div></div></div>
       <div class="acoes"><button class="btn" id="editar">Editar dados</button></div></div>
-    <nav class="abas" aria-label="Seções do cliente">${ABAS.map(([k, t]) => `<a href="#/clientes/${c.id}/${k}" class="${k === aba ? "ativo" : ""}">${t}${contagem[k] ? `<span class="cont">${contagem[k]}</span>` : ""}</a>`).join("")}</nav>
+    <nav class="abas entra" aria-label="Seções do cliente">${ABAS.map(([k, t]) => `<a href="#/clientes/${c.id}/${k}" class="${k === aba ? "ativo" : ""}">${t}${contagem[k] ? `<span class="cont">${contagem[k]}</span>` : ""}</a>`).join("")}</nav>
     <div id="aba"></div>`);
   main.querySelector("#editar").addEventListener("click", () => editarCliente(c));
   const el = main.querySelector("#aba");
@@ -371,7 +436,7 @@ function abaResumo(el, d, recarregar) {
   const ultimaVenda = d.vendas[0];
   const linha = (rot, val) => `<dt>${rot}</dt><dd>${val || '<span class="muted">—</span>'}</dd>`;
   el.innerHTML = `<div class="grade-2">
-    <section class="cartao"><h2>Dados do cliente</h2><dl class="ficha">
+    <section class="cartao entra"><h2><span class="titulo-ico">${ico("usuario")}Dados do cliente</span></h2><dl class="ficha">
       ${linha("CNPJ / CPF", esc(c.documento))}${linha("Responsável", esc(c.responsavel))}
       ${linha("Telefone", c.telefone ? `${esc(c.telefone)} · <a href="https://wa.me/${esc(waNumero(c.telefone))}" target="_blank" rel="noopener">WhatsApp</a>` : "")}
       ${linha("E-mail", c.email ? `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : "")}
@@ -380,16 +445,16 @@ function abaResumo(el, d, recarregar) {
       ${linha("Observações", esc(c.observacoes).replace(/\n/g, "<br>"))}
     </dl></section>
     <div class="pilha">
-      <section class="cartao"><h2>Suporte</h2><dl class="ficha">
+      <section class="cartao entra"><h2><span class="titulo-ico">${ico("suporte")}Suporte</span></h2><dl class="ficha">
         ${linha("Situação", etq(ETQ_SUPORTE, c.suporte_status))}
         ${linha("Fim do suporte", c.suporte_fim ? `${dataBr(c.suporte_fim)} <span class="muted">(${diasTexto(c.dias_restantes)})</span>` : "")}
         ${linha("Última venda", ultimaVenda ? `${esc(ultimaVenda.descricao)} em ${dataBr(ultimaVenda.data_venda)}` : "")}
       </dl></section>
-      <section class="cartao"><h2>Assinatura e contratos</h2><dl class="ficha">
+      <section class="cartao entra"><h2><span class="titulo-ico">${ico("assinatura")}Assinatura e contratos</span></h2><dl class="ficha">
         ${linha("Assinaturas ativas", c.assinaturas_ativas ? `${c.assinaturas_ativas} · ${moeda(c.mensalidade)}/mês` : "")}
         ${linha("Contratos", d.contratos.length ? `${d.contratos.length} arquivo(s) · último: ${esc(d.contratos[0].titulo)}` : "")}
       </dl></section>
-      <section class="cartao"><h2>Sistema instalado</h2><dl class="ficha">
+      <section class="cartao entra"><h2><span class="titulo-ico">${ico("sinal")}Sistema instalado</span></h2><dl class="ficha">
         ${linha("Situação", etq(ETQ_MONITOR, c.monitor_status))}
         ${linha("Último sinal", c.hb_ultimo ? `${dataHoraBr(c.hb_ultimo)} (${esc(tempoDesde(c.hb_ultimo))})` : "")}
         ${linha("Versão", esc(c.hb_versao))}
@@ -418,7 +483,7 @@ function carregarEnvioBlob() {
 
 function abaContratos(el, d, recarregar) {
   const c = d.cliente;
-  el.innerHTML = `<section class="cartao"><h2>Contratos assinados <button class="btn primario" id="enviar">Enviar contrato</button></h2>
+  el.innerHTML = `<section class="cartao entra"><h2><span class="titulo-ico">${ico("contrato")}Contratos assinados</span><button class="btn primario" id="enviar">${ico("mais")}Enviar contrato</button></h2>
     ${d.contratos.length ? `<div class="tabela-rolagem"><table><thead><tr><th>Contrato</th><th>Assinado em</th><th>Validade</th><th>Arquivo</th><th></th></tr></thead><tbody>
       ${d.contratos.map((k) => `<tr><td><strong>${esc(k.titulo)}</strong>${k.observacoes ? `<div class="muted pequeno">${esc(k.observacoes)}</div>` : ""}</td>
         <td>${dataBr(k.data_assinatura)}</td><td>${dataBr(k.validade)}</td>
@@ -427,7 +492,7 @@ function abaContratos(el, d, recarregar) {
           <a class="btn pequeno" href="/api/contratos/${k.id}/arquivo?baixar=1">Baixar</a>
           <button class="btn pequeno" data-editar="${k.id}">Editar</button>
           <button class="btn pequeno perigo" data-excluir="${k.id}">Excluir</button></div></td></tr>`).join("")}
-      </tbody></table></div>` : `<div class="vazio"><strong>Nenhum contrato enviado.</strong>Envie o PDF ou a foto do contrato assinado no botão “Enviar contrato”.</div>`}</section>`;
+      </tbody></table></div>` : `<div class="vazio">${ico("vazio")}<strong>Nenhum contrato enviado.</strong>Envie o PDF ou a foto do contrato assinado no botão “Enviar contrato”.</div>`}</section>`;
   el.querySelector("#enviar").addEventListener("click", () => formulario({
     titulo: "Enviar contrato assinado", botao: "Enviar contrato",
     campos: [
@@ -486,13 +551,13 @@ function abaVendas(el, d, recarregar) {
     { nome: "suporte_dias", rotulo: "Dias de suporte", tipo: "number", passo: "1", valor: v.suporte_dias ?? eu.config.suporte_dias, ajuda: "O fim do suporte é calculado a partir da data da venda." },
     { nome: "observacoes", rotulo: "Observações", tipo: "textarea", valor: v.observacoes },
   ];
-  el.innerHTML = `<section class="cartao"><h2>Vendas e suporte <button class="btn primario" id="nova">Registrar venda</button></h2>
+  el.innerHTML = `<section class="cartao entra"><h2><span class="titulo-ico">${ico("venda")}Vendas e suporte</span><button class="btn primario" id="nova">${ico("mais")}Registrar venda</button></h2>
     ${d.vendas.length ? `<div class="tabela-rolagem"><table><thead><tr><th>Data</th><th>Venda</th><th class="num">Valor</th><th>Suporte</th><th>Fim do suporte</th><th>Situação</th><th></th></tr></thead><tbody>
       ${d.vendas.map((v) => `<tr><td>${dataBr(v.data_venda)}</td><td><strong>${esc(v.descricao)}</strong>${v.observacoes ? `<div class="muted pequeno">${esc(v.observacoes)}</div>` : ""}</td>
         <td class="num">${moeda(v.valor)}</td><td>${v.suporte_dias} dias</td><td>${dataBr(v.suporte_fim)}<div class="muted pequeno">${diasTexto(v.dias_restantes)}</div></td>
         <td>${etq(ETQ_SUPORTE, v.suporte_status)}</td>
         <td><div class="acoes"><button class="btn pequeno" data-editar="${v.id}">Editar</button><button class="btn pequeno perigo" data-excluir="${v.id}">Excluir</button></div></td></tr>`).join("")}
-      </tbody></table></div>` : `<div class="vazio"><strong>Nenhuma venda registrada.</strong>Ao registrar a venda, o sistema calcula sozinho o fim dos ${eu.config.suporte_dias} dias de suporte.</div>`}</section>`;
+      </tbody></table></div>` : `<div class="vazio">${ico("vazio")}<strong>Nenhuma venda registrada.</strong>Ao registrar a venda, o sistema calcula sozinho o fim dos ${eu.config.suporte_dias} dias de suporte.</div>`}</section>`;
   el.querySelector("#nova").addEventListener("click", () => formulario({
     titulo: "Registrar venda", botao: "Registrar venda", campos: campos(),
     enviar: async (f) => { await api("POST", `/api/clientes/${c.id}/vendas`, f); aviso("Venda registrada."); recarregar(); },
@@ -518,13 +583,13 @@ function abaAssinaturas(el, d, recarregar) {
     { nome: "status", rotulo: "Situação", tipo: "select", valor: a.status || "ativa", obrigatorio: true, opcoes: [["ativa", "Ativa"], ["pausada", "Pausada"], ["cancelada", "Cancelada"]] },
     { nome: "observacoes", rotulo: "Observações", tipo: "textarea", valor: a.observacoes },
   ];
-  el.innerHTML = `<section class="cartao"><h2>Assinaturas <button class="btn primario" id="nova">Nova assinatura</button></h2>
+  el.innerHTML = `<section class="cartao entra"><h2><span class="titulo-ico">${ico("assinatura")}Assinaturas</span><button class="btn primario" id="nova">${ico("mais")}Nova assinatura</button></h2>
     ${d.assinaturas.length ? `<div class="tabela-rolagem"><table><thead><tr><th>Plano</th><th class="num">Valor mensal</th><th>Vencimento</th><th>Período</th><th>Situação</th><th></th></tr></thead><tbody>
       ${d.assinaturas.map((a) => `<tr><td><strong>${esc(a.plano)}</strong>${a.observacoes ? `<div class="muted pequeno">${esc(a.observacoes)}</div>` : ""}</td>
         <td class="num">${moeda(a.valor_mensal)}</td><td>${a.dia_vencimento ? "dia " + a.dia_vencimento : "—"}</td>
         <td>${dataBr(a.inicio)} até ${a.fim ? dataBr(a.fim) : "sem data"}</td><td>${etq(ETQ_ASSIN, a.status)}</td>
         <td><div class="acoes"><button class="btn pequeno" data-editar="${a.id}">Editar</button><button class="btn pequeno perigo" data-excluir="${a.id}">Excluir</button></div></td></tr>`).join("")}
-      </tbody></table></div>` : `<div class="vazio"><strong>Nenhuma assinatura.</strong>Cadastre aqui mensalidades e planos recorrentes do cliente.</div>`}</section>`;
+      </tbody></table></div>` : `<div class="vazio">${ico("vazio")}<strong>Nenhuma assinatura.</strong>Cadastre aqui mensalidades e planos recorrentes do cliente.</div>`}</section>`;
   el.querySelector("#nova").addEventListener("click", () => formulario({
     titulo: "Nova assinatura", botao: "Cadastrar assinatura", campos: campos(),
     enviar: async (f) => { await api("POST", `/api/clientes/${c.id}/assinaturas`, f); aviso("Assinatura cadastrada."); recarregar(); },
@@ -541,11 +606,11 @@ function abaAssinaturas(el, d, recarregar) {
 
 function abaAtendimentos(el, d, recarregar) {
   const c = d.cliente;
-  el.innerHTML = `<section class="cartao"><h2>Atendimentos <button class="btn primario" id="novo">Registrar atendimento</button></h2>
+  el.innerHTML = `<section class="cartao entra"><h2><span class="titulo-ico">${ico("conversa")}Atendimentos</span><button class="btn primario" id="novo">${ico("mais")}Registrar atendimento</button></h2>
     ${d.atendimentos.length ? `<div class="tabela-rolagem"><table><thead><tr><th>Data</th><th>Canal</th><th>O que foi feito</th><th>Por</th><th></th></tr></thead><tbody>
       ${d.atendimentos.map((a) => `<tr><td>${dataBr(a.data)}</td><td>${esc(a.canal || "—")}</td><td>${esc(a.descricao).replace(/\n/g, "<br>")}</td><td class="muted">${esc(a.usuario)}</td>
         <td><button class="btn pequeno perigo" data-excluir="${a.id}">Excluir</button></td></tr>`).join("")}
-      </tbody></table></div>` : `<div class="vazio"><strong>Nenhum atendimento registrado.</strong>Anote aqui cada chamado de suporte, visita ou treinamento.</div>`}</section>`;
+      </tbody></table></div>` : `<div class="vazio">${ico("vazio")}<strong>Nenhum atendimento registrado.</strong>Anote aqui cada chamado de suporte, visita ou treinamento.</div>`}</section>`;
   el.querySelector("#novo").addEventListener("click", () => formulario({
     titulo: "Registrar atendimento", botao: "Registrar",
     campos: [
@@ -566,7 +631,7 @@ function abaMonitor(el, d, recarregar) {
   const endereco = location.origin + "/api/heartbeat";
   const cfg = eu.config;
   el.innerHTML = `<div class="grade-2">
-    <section class="cartao"><h2>Situação do sistema</h2>
+    <section class="cartao entra"><h2><span class="titulo-ico">${ico("sinal")}Situação do sistema</span></h2>
       ${c.monitorado ? `<dl class="ficha">
         <dt>Situação</dt><dd>${etq(ETQ_MONITOR, c.monitor_status)}${c.alertas.length ? `<ul class="alertas">${c.alertas.map((a) => `<li>${esc(a)}</li>`).join("")}</ul>` : ""}</dd>
         <dt>Último sinal</dt><dd>${c.hb_ultimo ? `${dataHoraBr(c.hb_ultimo)} <span class="muted">(${esc(tempoDesde(c.hb_ultimo))})</span>` : '<span class="muted">ainda não chegou nenhum sinal</span>'}</dd>
@@ -577,25 +642,25 @@ function abaMonitor(el, d, recarregar) {
         <dt>Chave</dt><dd><code>${esc(c.chave_prefixo)}…</code> <span class="muted pequeno">criada em ${dataHoraBr(c.chave_criada_em)}</span></dd>
       </dl>
       <div class="acoes" data-mt><button class="btn" id="gerar">Gerar nova chave</button><button class="btn perigo" id="desligar">Desligar monitoramento</button></div>`
-      : `<div class="vazio"><strong>Monitoramento desligado.</strong>Gere uma chave e coloque no sistema instalado neste cliente. A partir daí ele avisa aqui a cada 15 minutos que está funcionando.</div>
-         <button class="btn primario" id="gerar">Gerar chave do cliente</button>`}
+      : `<div class="vazio">${ico("vazio")}<strong>Monitoramento desligado.</strong>Gere uma chave e coloque no sistema instalado neste cliente. A partir daí ele avisa aqui a cada 15 minutos que está funcionando.</div>
+         <button class="btn primario" id="gerar">${ico("chave")}Gerar chave do cliente</button>`}
       <div id="chave-nova"></div>
     </section>
-    <section class="cartao"><h2>Como funciona</h2>
+    <section class="cartao entra"><h2><span class="titulo-ico">${ico("info")}Como funciona</span></h2>
       <p>O sistema do cliente envia um sinal para <code>${esc(endereco)}</code> a cada 15 a 30 minutos, só com dados técnicos: versão, último backup e espaço em disco.</p>
-      <ul>
+      <ul class="lista-regras">
         <li><span class="etq ok">Funcionando</span> último sinal há até ${cfg.hb_amarelo_min} min.</li>
         <li><span class="etq atencao">Atenção</span> sem sinal há mais de ${cfg.hb_amarelo_min} min, backup com problema ou disco quase cheio.</li>
         <li><span class="etq critico">Sem sinal</span> nenhum sinal há mais de ${Math.round(cfg.hb_vermelho_min / 60)} h.</li>
       </ul>
       <p class="muted pequeno">Se a internet do cliente cair, o sistema dele continua funcionando normalmente na rede local; só este painel mostra que está sem sinal.</p>
     </section></div>
-    <section class="cartao" data-mt><h2>Últimos sinais recebidos</h2>
+    <section class="cartao entra" data-mt><h2><span class="titulo-ico">${ico("grafico")}Últimos sinais recebidos</span></h2>
       ${d.heartbeats.length ? `<div class="tabela-rolagem"><table><thead><tr><th>Recebido em</th><th>Versão</th><th>Último backup</th><th class="num">Disco livre</th></tr></thead><tbody>
         ${d.heartbeats.map((h) => `<tr><td>${dataHoraBr(h.recebido_em)}</td><td>${esc(h.versao || "—")}</td>
           <td>${h.ultimo_backup ? dataHoraBr(h.ultimo_backup) : "—"}${h.backup_ok === 0 ? ' <span class="etq critico">Falhou</span>' : ""}</td>
           <td class="num">${h.disco_livre_gb != null ? h.disco_livre_gb.toFixed(1).replace(".", ",") + " GB" : "—"}</td></tr>`).join("")}
-      </tbody></table></div>` : `<div class="vazio">Nenhum sinal recebido ainda.</div>`}</section>`;
+      </tbody></table></div>` : `<div class="vazio">${ico("vazio")}Nenhum sinal recebido ainda.</div>`}</section>`;
   el.querySelector("#gerar").addEventListener("click", async () => {
     if (c.monitorado && !(await confirmar("Gerar uma nova chave? A chave atual para de funcionar na hora e o sistema do cliente precisa ser atualizado.", "Gerar nova chave"))) return;
     const r = await api("POST", `/api/clientes/${c.id}/chave`);
@@ -620,19 +685,19 @@ function abaMonitor(el, d, recarregar) {
 
 // ------------------------------------------------------------ configurações
 async function telaConfig() {
-  moldura("config", `<p class="muted">Carregando…</p>`);
+  moldura("config", ESQUELETO);
   const usuarios = await api("GET", "/api/usuarios");
   const cfg = eu.config;
   const main = moldura("config", `
-    <div class="topo"><div><h1>Configurações</h1></div></div>
+    <div class="topo entra"><div><span class="sobretitulo">Sistema</span><h1>Configurações</h1></div></div>
     <div class="grade-2">
-      <section class="cartao"><h2>Usuários <button class="btn primario pequeno" id="novo-usuario">Novo usuário</button></h2>
+      <section class="cartao entra"><h2><span class="titulo-ico">${ico("clientes")}Usuários</span><button class="btn primario pequeno" id="novo-usuario">${ico("mais")}Novo usuário</button></h2>
         <table><thead><tr><th>Usuário</th><th>Nome</th><th></th></tr></thead><tbody>
         ${usuarios.map((u) => `<tr><td>${esc(u.usuario)}</td><td>${esc(u.nome)}</td><td>${u.usuario === eu.usuario ? '<span class="muted pequeno">você</span>' : `<button class="btn pequeno perigo" data-excluir="${u.id}" data-nome="${esc(u.usuario)}">Excluir</button>`}</td></tr>`).join("")}
         </tbody></table>
         <div class="acoes" data-mt><button class="btn" id="senha">Trocar minha senha</button></div>
       </section>
-      <section class="cartao"><h2>Regras em uso</h2><dl class="ficha">
+      <section class="cartao entra"><h2><span class="titulo-ico">${ico("config")}Regras em uso</span></h2><dl class="ficha">
         <dt>Suporte padrão</dt><dd>${cfg.suporte_dias} dias a partir da data da venda</dd>
         <dt>“Vencendo”</dt><dd>faltam ${cfg.aviso_dias} dias ou menos</dd>
         <dt>Sinal atrasado</dt><dd>amarelo após ${cfg.hb_amarelo_min} min, vermelho após ${Math.round(cfg.hb_vermelho_min / 60)} h</dd>
